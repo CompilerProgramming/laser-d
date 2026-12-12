@@ -2636,6 +2636,23 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
         result = ds;
     }
 
+    /* LASER-D UPSTREAM FIX: see visitScopeGuard.
+     * True when `sc` is inside a scope(exit)/scope(success) body that hid an
+     * enclosing switch statement, so a `goto case`/`goto default` there would
+     * leave the cleanup body.
+     */
+    static bool isInsideScopeGuardWithinSwitch(Scope* sc)
+    {
+        if (!sc.scopeGuard || sc.scopeGuard.tok == TOK.onScopeFailure)
+            return false;
+        for (Scope* s = sc.enclosing; s; s = s.enclosing)
+        {
+            if (s.switchStatement)
+                return true;
+        }
+        return false;
+    }
+
     void visitGotoDefault(GotoDefaultStatement gds)
     {
         /* https://dlang.org/spec/statement.html#goto-statement
@@ -2644,6 +2661,12 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
         gds.sw = sc.switchStatement;
         if (!gds.sw)
         {
+            // LASER-D UPSTREAM FIX: see visitScopeGuard.
+            if (isInsideScopeGuardWithinSwitch(sc))
+            {
+                eSink.error(gds.loc, "`goto default` is not allowed inside `%s` bodies", Token.toChars(sc.scopeGuard.tok));
+                return setError();
+            }
             eSink.error(gds.loc, "`goto default` not in `switch` statement");
             return setError();
         }
@@ -2662,6 +2685,12 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
 
         if (!sc.switchStatement)
         {
+            // LASER-D UPSTREAM FIX: see visitScopeGuard.
+            if (isInsideScopeGuardWithinSwitch(sc))
+            {
+                eSink.error(gcs.loc, "`goto case` is not allowed inside `%s` bodies", Token.toChars(sc.scopeGuard.tok));
+                return setError();
+            }
             eSink.error(gcs.loc, "`goto case` not in `switch` statement");
             return setError();
         }
@@ -3736,6 +3765,24 @@ Statement statementSemanticVisit(Statement s, Scope* sc)
             // Jump out from scope(failure) block is allowed.
             sc.sbreak = null;
             sc.scontinue = null;
+            /* LASER-D UPSTREAM FIX: `goto case` / `goto default` out of a
+             * scope(exit) or scope(success) body.
+             *
+             * The D spec (statement.dd, "Scope Guard Statement") forbids a
+             * scope(exit)/scope(success) body from exiting with a goto, but
+             * upstream DMD (at least 2.112 to 2.114) clears only the break and
+             * continue targets here, so `goto case` and `goto default` could
+             * still reach the enclosing switch and silently jump out of the
+             * cleanup. Hiding the enclosing switch makes those statements
+             * report an error in visitGotoCase/visitGotoDefault; a switch
+             * written entirely inside the body still works.
+             *
+             * If upstream fixes this, a merge may conflict here and in
+             * visitGotoCase/visitGotoDefault: prefer the upstream fix, drop
+             * this one, and update the expected messages in
+             * compiler/test/laser-d/scope_exit_transfers_rejected.d.
+             */
+            sc.switchStatement = null;
         }
         oss.statement = oss.statement.semanticNoScope(sc);
         sc.pop();
