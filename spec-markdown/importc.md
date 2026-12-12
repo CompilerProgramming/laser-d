@@ -111,6 +111,41 @@ enums, typedefs, and function pointers.
 Importing declarations does not replace the need to compile and link the
 translation unit that supplies their definitions.
 
+## Construct-consideration pragmas
+
+ImportC can be told to skip particular C functions:
+
+```c
+#pragma function_def(ignore, scale, limit)   /* skip definitions */
+#pragma function_def(consider, limit)        /* stop skipping limit */
+#pragma function_decl(ignore, name)          /* skip declarations */
+#pragma function_decl(consider, name)        /* stop skipping */
+```
+
+Each pragma takes `ignore` or `consider` followed by one or more function
+names, and applies to the declarations or definitions that follow it in the
+translation unit.
+
+`function_def(ignore, ...)` lets a Laser-D module supply a function in place
+of its C definition, for example when the C definition relies on an extension
+ImportC cannot accept. The C declaration remains, so C callers call the
+Laser-D `extern(C)` function at link time:
+
+```c
+#pragma function_def(ignore, scale)
+int scale(int x);
+int scale(int x) { return x * 1000; }   /* ignored */
+```
+
+```d
+extern(C) int scale(int x) { return x * 3; }
+```
+
+`function_decl(ignore, ...)` hides the C declaration itself, so the function
+is not visible to C code that follows. Upstream intends it to be used together
+with `__import`, which lets C code import a D module; the status of `__import`
+in Laser-D is undecided.
+
 ## Static assertions
 
 `_Static_assert` evaluates its condition during compilation and emits no

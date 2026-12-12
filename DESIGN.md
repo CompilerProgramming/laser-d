@@ -1125,9 +1125,16 @@ removed.
 
 Each move to a new DMD release includes a review of that release's language
 changes. Changes that Laser-D has not yet decided on are recorded as
-**Undecided** in `FEATURE_STATUS.md`. For DMD 2.114 these are:
+**Undecided** in `FEATURE_STATUS.md`. Every DMD 2.114 language change has now
+been reviewed and decided; none remain Undecided.
 
-- the ImportC construct-consideration pragmas.
+The ImportC construct-consideration pragmas (`#pragma function_def` and
+`#pragma function_decl`) are **Supported** with upstream behavior. They are
+resolved entirely by the C parser and need no runtime. Their review exposed
+that ImportC's `__import` of D modules, which predates 2.114 and which the
+`function_decl` pragma is meant to pair with, is accepted by the compiler but
+had no recorded decision. It is now a separate **Undecided** entry, because it
+conflicts with the ImportC rule that a `.i` file stays C.
 
 Three further 2.114 changes have been reviewed and are **Supported** with the
 upstream behavior unchanged: the `@__ctfe` attribute for compile-time-only
