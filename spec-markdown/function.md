@@ -616,6 +616,30 @@ enum sixteen = square(4);
 Compile-time execution uses the same function body and language semantics as
 runtime execution.
 
+### Compile-time-only functions
+
+A function marked `@__ctfe` may run only during compile-time function
+evaluation. No object code is generated for it. It may be called from other
+compile-time contexts, and the values it computes may be used at run time, but
+calling it from code that runs at run time, or taking its address, is an error.
+The error is reported when object code is generated.
+
+```d
+@__ctfe int squareTable(int count)
+{
+    int total;
+    foreach (value; 0 .. count)
+        total += value * value;
+    return total;
+}
+
+enum int sumOfSquares = squareTable(4);   // 14, computed at compile time
+```
+
+The double underscore makes `@__ctfe` look like an implementation-reserved
+name, but it is the attribute's D spelling, and Laser-D introduces no syntax of
+its own.
+
 ## Uniform function call syntax
 
 Uniform function call syntax (UFCS) rewrites a method-shaped call to an

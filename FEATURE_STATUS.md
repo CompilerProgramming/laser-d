@@ -143,7 +143,7 @@ Each chapter should be split into individual features as it is investigated.
 | String literals | Supported | Quoted, WYSIWYG, delimited, token, hexadecimal, and postfix string literals are retained. | `lexical_accepted.d`; upstream `lexer1.d`, `lexer2.d`, and `lexer3.d` used as differential evidence |
 | Keywords and tokens | Supported | D keywords, operators, punctuation, and tokenization rules are retained unchanged. | Exercised throughout the Laser-D suite; upstream lexer diagnostics used as differential evidence |
 | Special tokens | Supported | D special tokens such as `__FILE__`, `__LINE__`, and `__MODULE__` are retained. | `lexical_accepted.d` |
-| Token-string line endings | Undecided | DMD 2.114 normalizes CRLF line endings inside `q{...}` token strings to LF, as other string literals already do. Review whether Laser-D adopts this behavior. | None |
+| Token-string line endings | Supported | As in DMD 2.114, CRLF line endings inside `q{...}` token strings are normalized to LF, as for every other string literal. | `token_string_line_endings_accepted.d` |
 
 ## Attribute decisions
 
@@ -166,7 +166,7 @@ Each chapter should be split into individual features as it is investigated.
 | Compiler-recognized special attributes | Undecided | Inventory and review any built-in special attributes not represented by an ordinary named language feature before documenting or accepting them. | None |
 | Static aggregate members beyond immutable data | Undecided | Review `static` aggregate methods and other static members separately from supported manifest constants and deeply immutable static data. | None |
 | ImportC implementation attributes | Restricted | C and GNU attributes parsed from ImportC input are not D UDAs and remain part of the ImportC audit. | `importc_upstream_compilable_cattributes.i` |
-| `@__ctfe` compile-time-only functions | Undecided | New in DMD 2.114. A `@__ctfe` function may run only during CTFE: no object code is emitted, and runtime calls and taking its address are rejected. The compiler currently accepts it with these upstream semantics. Review together with `@__future` and other compiler-recognized special attributes. | None |
+| `@__ctfe` compile-time-only functions | Supported | New in DMD 2.114. A `@__ctfe` function may run only during CTFE: no object code is emitted, and a runtime call or taking its address is an error, reported during code generation. Other compiler-recognized special attributes, including `@__future`, remain separate items. | `ctfe_attribute_accepted.d`, `ctfe_attribute_runtime_call_rejected.d`, `ctfe_attribute_address_rejected.d` |
 
 ## Basic declaration and primitive-type decisions
 
@@ -263,7 +263,7 @@ Each chapter should be split into individual features as it is investigated.
 | ImportC qualifiers beyond `const` | Undecided | Review C `volatile`, `restrict`, and `_Atomic` declarations and their ABI and semantic representation. This does not introduce corresponding D-source qualifiers. | None |
 | Upstream preprocessed ImportC compatibility | Restricted | The 41 upstream `.i` tests that currently pass under Laser-D are copied into the Laser-D suite. Two upstream tests requiring `__importc_builtins.di` remain blocked by its use of rejected D `real`; the generated-interface golden test requires a Laser-D-specific expected output. | `importc_upstream_*.i` |
 | ImportC preprocessing and extended surface | Undecided | Automatic preprocessing, headers, macros, conditional compilation, vector extensions, inline assembly, builtins, and GNU-compatible C extensions require separate individual review. C qualifiers and atomics are tracked by their own undecided entry. Other vendor families and ImportC-specific access to D facilities are outside the intended C11-plus-minimal-GNU policy. | None |
-| ImportC C23 single-argument `_Static_assert` | Undecided | DMD 2.114 accepts `_Static_assert(expr)` without a message operand. Review it against the C11 ImportC baseline. | None |
+| ImportC C23 single-argument `_Static_assert` | Supported | As in DMD 2.114, `_Static_assert(expr)` without a message operand is accepted at file scope and in function bodies. | `importc_static_assert_single_argument.i`, `importc_static_assert_single_argument_rejected.i` |
 | ImportC construct-consideration pragmas | Undecided | DMD 2.114 adds `#pragma function_decl` and `#pragma function_def` with `ignore` and `consider`, so C declarations and definitions can be replaced by D definitions made available through `__import`. Review together with ImportC's use of D modules. | None |
 
 ## Expression decisions

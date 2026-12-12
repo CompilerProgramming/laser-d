@@ -1,3 +1,6 @@
 # The following text files requires strict end of line rules
 compiler/test/compilable/extra-files/makedeps-import.txt text eol=lf
 compiler/test/fail_compilation/extra-files/makedeps-import.txt text eol=lf
+
+# Laser-D: this test checks CRLF inside a token string, so keep its line endings.
+compiler/test/laser-d/token_string_line_endings_accepted.d -text

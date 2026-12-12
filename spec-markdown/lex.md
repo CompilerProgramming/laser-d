@@ -446,6 +446,10 @@ q{this is the voice of} // "this is the voice of"
 it's end of file
 ```
 
+As for every string literal, each EndOfLine inside a token string,
+including a CRLF sequence, becomes a single `\n`, so the value does not depend
+on how the source file was saved.
+
 See also InterpolatedTokenLiteral
 
 ### <a id="hex_strings"></a>Hex Strings

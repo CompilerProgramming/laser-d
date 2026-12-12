@@ -1127,11 +1127,16 @@ Each move to a new DMD release includes a review of that release's language
 changes. Changes that Laser-D has not yet decided on are recorded as
 **Undecided** in `FEATURE_STATUS.md`. For DMD 2.114 these are:
 
-- the `@__ctfe` attribute;
-- token-string line-ending normalization;
-- discarded assignments to struct rvalues;
-- two ImportC additions: single-argument `_Static_assert` and the
-  construct-consideration pragmas.
+- discarded assignments to struct rvalues; and
+- the ImportC construct-consideration pragmas.
+
+Three further 2.114 changes have been reviewed and are **Supported** with the
+upstream behavior unchanged: the `@__ctfe` attribute for compile-time-only
+functions, CRLF normalization inside token strings, and ImportC's C23
+single-argument `_Static_assert`. `@__ctfe` misuse is reported during code
+generation, so a module reports only the first runtime use, and checking only
+with `-o-` reports none. `token_string_line_endings_accepted.d` must keep its
+CRLF line endings and is marked `-text` in `.gitattributes`.
 
 The 2.114 `foreach` shadowing change has also been reviewed. D already
 rejected a local shadowing another local of the same function; the one

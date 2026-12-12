@@ -38,7 +38,7 @@ The tested C baseline includes:
 - member access, arithmetic, comparisons, conditional expressions, and
   ordinary control flow;
 - `sizeof`; and
-- C11 `_Static_assert`.
+- C11 `_Static_assert`, and the C23 form without a message operand.
 
 These constructs retain C semantics, storage duration, namespaces, and target
 representation.
@@ -119,6 +119,7 @@ runtime code:
 ```c
 _Static_assert(sizeof(unsigned long) >= sizeof(unsigned int),
                "unexpected integer representation");
+_Static_assert(sizeof(int) == 4);   /* C23: message omitted */
 ```
 
 ## Source-language boundary
