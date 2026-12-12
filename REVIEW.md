@@ -658,3 +658,32 @@ slice unshortened for a smaller count.
 growing a null zero-length slice and for reallocation requests the existing
 allocation already satisfies, including a zero size. The full library suite
 passes.
+
+## Named arguments commit review (2026-12-12)
+
+Reviewed `b044571a43` against its immediate parent `590c3c4b09`, the rebased
+Laser-D base on DMD 2.114. This commit changes documentation and tests only.
+
+1. **[P2] Parameter names alone cannot distinguish overload definitions.**
+   `spec-markdown/function.md:361` says "Overloads may differ only in parameter
+   names", but `int area(int width) { return 1; }` together with
+   `int area(int radius) { return 2; }` is rejected as conflicting declarations,
+   even when the call supplies `radius: 3`. Parameter names can filter otherwise
+   valid overload candidates; they do not create distinct overload signatures.
+   The example and `named_arguments_accepted.d` test use different parameter
+   counts, so they do not establish the claimed rule. Correct that sentence and
+   the matching comment in the acceptance test. Separate prototype/definition
+   declarations offering different names are a distinct, already tested case.
+
+Validation: all ten new `.d` test files pass using `rdmd run.d -f` with the
+repository's `laserd.exe` on Windows x64, including the runner's runnable
+argument permutations and exact negative diagnostic comparisons. A focused
+compilation with the minimal test imports confirms the conflicting-definition
+diagnostic above. Linux and macOS were not tested. No compiler or specification
+fixes were applied during this review.
+
+**Response (2026-12-12): resolved.** The function specification and matching
+acceptance-test comment now describe name-based selection among otherwise valid
+overloads. DESIGN.md also makes explicit that parameter names alone cannot
+distinguish overload signatures. This corrects the documentation without
+changing compiler behavior or test expectations.

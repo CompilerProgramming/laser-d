@@ -116,7 +116,7 @@ struct Vector
     }
 }
 
-// Overloads may differ only in parameter names; a named argument selects
+// These overloads differ in parameter count; a named argument selects
 // the overload that has a parameter with that name.
 int area(int width, int height)
 {

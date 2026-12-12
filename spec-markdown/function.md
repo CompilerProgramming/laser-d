@@ -358,9 +358,9 @@ extern(C) int sprintf(char* buffer, const(char)* format, ...);
 sprintf(buffer: text.ptr, format: "%d-%d", 4, 2);
 ```
 
-Overloads may differ only in parameter names. A named argument takes part in
-overload resolution: an overload with no parameter of that name does not
-match.
+Parameter names alone do not distinguish overload signatures. A named argument
+takes part in overload resolution among otherwise valid overloads: an overload
+with no parameter of that name does not match.
 
 ```d
 int area(int width, int height);

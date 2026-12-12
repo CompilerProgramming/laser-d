@@ -1117,6 +1117,10 @@ when matching arguments to parameters, so they need no runtime support and
 fit the BetterC model unchanged. `named_arguments_accepted.d` and
 `named_arguments_rejected.d` cover them.
 
+Named arguments filter otherwise valid overload candidates by parameter name.
+Parameter names alone do not distinguish overload signatures; definitions with
+identical signatures and different parameter names conflict.
+
 ## Language decision traceability
 
 Language review follows a four-part traceability chain:
