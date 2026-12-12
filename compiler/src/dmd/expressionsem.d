@@ -5470,8 +5470,19 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
     {
         result = e;
         auto ce = e.isCallExp();
-        // rvalue error in discardValue from 2024 edition
-        if (!ce || !sc.hasEdition(Edition.v2024))
+        /* LASER-D: upstream DMD 2.114 reports a discarded assignment to a
+         * struct rvalue (see discardValue in sideeffect.d) only under the 2024
+         * edition. Laser-D applies the check unconditionally, since editions
+         * are not a supported way to change the language.
+         *
+         * If upstream changes this gate or moves the check, a merge may
+         * conflict here: keep the check unconditional, and update
+         * compiler/test/laser-d/discarded_struct_rvalue_assignment_rejected.d
+         * if the messages change. Upstream original:
+         *     if (!ce || !sc.hasEdition(Edition.v2024))
+         *         return;
+         */
+        if (!ce)
             return;
         ce.fromOpAssignment = true;
     }

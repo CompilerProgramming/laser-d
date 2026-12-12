@@ -149,6 +149,33 @@ destination.opOpAssign!"op"(source)
 
 The hook performs the mutation directly.
 
+### Assignment to a struct rvalue
+
+Calling `opAssign`, `opOpAssign`, or `opUnary` for `++` or `--` on a struct
+rvalue, such as the result of a function call, is an error when the result of
+the operation is discarded, because the temporary that receives the change is
+destroyed at once. The operation is allowed when its result is used, or when
+the struct has a mutable pointer field, since the operator may write through
+that pointer.
+
+```d
+struct Counter
+{
+    int value;
+    Counter opAssign(int newValue) { value = newValue; return this; }
+}
+
+Counter makeCounter();
+
+void example()
+{
+    // makeCounter() = 5;              // error: assignment is discarded
+    Counter result = (makeCounter() = 5);  // allowed: the result is used
+}
+```
+
+D applies this rule only under the 2024 edition. Laser-D always applies it.
+
 ## Indexing
 
 An index read calls `opIndex` with the source indices:

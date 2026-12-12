@@ -1127,7 +1127,6 @@ Each move to a new DMD release includes a review of that release's language
 changes. Changes that Laser-D has not yet decided on are recorded as
 **Undecided** in `FEATURE_STATUS.md`. For DMD 2.114 these are:
 
-- discarded assignments to struct rvalues; and
 - the ImportC construct-consideration pragmas.
 
 Three further 2.114 changes have been reviewed and are **Supported** with the
@@ -1137,6 +1136,17 @@ single-argument `_Static_assert`. `@__ctfe` misuse is reported during code
 generation, so a module reports only the first runtime use, and checking only
 with `-o-` reports none. `token_string_line_endings_accepted.d` must keep its
 CRLF line endings and is marked `-text` in `.gitattributes`.
+
+The 2.114 check for a discarded assignment to a struct rvalue is
+**Restricted**: discarding the result of `opAssign`, `opOpAssign`, or
+`opUnary` for `++`/`--` on a struct rvalue is an error. Upstream enables the
+check only under `-edition=2024`. Laser-D does not use editions to change the
+language, so the frontend applies the check unconditionally: the edition test
+in `setOpOverloadAssign` (`expressionsem.d`) is removed, and the change is marked
+`LASER-D` with the upstream original quoted. If upstream changes that gate, a
+merge may conflict there; keep the check unconditional and update
+`discarded_struct_rvalue_assignment_rejected.d` if the messages change. The
+upstream exemption for structs with mutable pointer fields is kept.
 
 The 2.114 `foreach` shadowing change has also been reviewed. D already
 rejected a local shadowing another local of the same function; the one
