@@ -25,6 +25,12 @@ Differences from D operator overloading are summarized in
 - Hook selection uses ordinary overload resolution and template constraint
   evaluation.
 - Calling a hook directly uses explicit function-call parentheses.
+- Operator syntax passes only the operands, never named arguments. A hook may
+  declare further defaulted parameters; operator syntax always uses their
+  defaults, and only a direct call can supply them, by position or by
+  [name](function.md#named-arguments). The call operator `opCall` and
+  `opDispatch` forwarding are written as ordinary calls and accept named
+  arguments. Index arguments inside `[]` cannot be named.
 - Built-in behavior is used when no struct operand requires an operator
   rewrite.
 - Overloading does not change an operator's precedence or associativity.

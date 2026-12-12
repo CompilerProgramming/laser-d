@@ -1291,6 +1291,40 @@ Point origin = Point(0, 0);
 
 Omitted trailing fields use their declared default initialization.
 
+Fields may also be named, in any order, and any field not initialized uses its
+declared default initialization:
+
+```d
+Point shifted = Point(y: 2, x: 1);
+```
+
+Positional and named values may be mixed. As with function arguments, a
+positional value initializes the field after the previously initialized one:
+
+```d
+struct Triple
+{
+    int x;
+    int y = 7;
+    int z = 9;
+}
+
+Triple a = Triple(1, z: 3); // x = 1, y = 7, z = 3
+Triple b = Triple(y: 2, 3); // x = 0, y = 2, z = 3
+```
+
+The order in which field values are evaluated is unspecified, as for call
+arguments; see [Argument evaluation order](expression.md#argument-evaluation-order).
+
+A union literal may name the member it initializes, as in `Word(half: 3)`. A
+struct with an anonymous union may likewise name one of the union's members,
+as in `TaggedWord(tag: 1, half: 2)`.
+
+It is an error to name a field that does not exist, to initialize a field
+twice (for example `Triple(y: 2, x: 1, 5)`, where `5` initializes `y` again),
+to place a positional value past the last field, or to initialize two
+overlapping union members, including two members of an anonymous union.
+
 Local aggregates may be initialized at runtime. Deeply immutable static
 aggregates use compile-time initializers, as defined by the
 [declarations](#declarations) and [type qualifiers](#type-qualifiers) sections.
@@ -1333,6 +1367,11 @@ ResourceId id = ResourceId(42);
 A constructor has no source-level result value. It initializes fields directly
 and follows the ordinary Laser-D parameter, calling-convention, template, and
 function-body rules.
+
+Named arguments to a constructor match its parameter names, not the struct's
+field names. With `this(int y, int z)`, `S(y: 3, 4)` passes 3 to parameter `y`,
+and `S(x: 3, y: 4)` is an error because the constructor has no parameter
+named `x`, even if the struct has a field named `x`.
 
 Templated constructors are available:
 

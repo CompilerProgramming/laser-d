@@ -517,6 +517,27 @@ outer local. A struct-method delegate remains supported: its explicit object
 context is not a captured lexical frame and follows the same manual lifetime
 discipline as other non-owning pointers.
 
+Default arguments keep D's semantics. A default is an ordinary expression,
+checked where the function is declared and evaluated at each call site that
+omits the argument; it need not be a compile-time constant. Evaluating it at
+the call site is an ordinary call-site computation and needs no runtime
+support, so restricting defaults to constants would only remove expressiveness
+without serving the BetterC model.
+
+Argument evaluation order is documented but deliberately left unspecified.
+Laser-D inherits it from upstream DMD and makes no frontend or backend changes
+of its own, so guaranteeing it would commit Laser-D to behavior that upstream
+may change. Currently the frontend matches named arguments to parameters,
+producing the argument list in parameter order, and the code generator
+evaluates that list left to right for every call written in D source,
+whatever the calling convention (`fixArgumentEvaluationOrder` in
+`glue/e2ir.d` corrects right-to-left conventions). The specification describes
+this for information only and tells programs not to depend on it.
+`named_arguments_evaluation_order.d` records the current order so that an
+upstream change is noticed when Laser-D moves to a new DMD release; a failure
+there calls for updating the informational description, not for preserving the
+old order.
+
 Named nested functions are rejected, including capturing, context-free, and
 `static` forms. This prevents direct calls from carrying a hidden enclosing
 context and avoids a second local-function form; module-level helpers and
@@ -1086,10 +1107,15 @@ changes. Changes that Laser-D has not yet decided on are recorded as
 - the `foreach` shadowing error;
 - `return` inside scope guards;
 - token-string line-ending normalization;
-- named arguments with template deduction;
 - discarded assignments to struct rvalues;
 - two ImportC additions: single-argument `_Static_assert` and the
   construct-consideration pragmas.
+
+Named arguments, including 2.114's changes to template deduction, were also
+reviewed and are **Supported**. They are resolved entirely by the frontend
+when matching arguments to parameters, so they need no runtime support and
+fit the BetterC model unchanged. `named_arguments_accepted.d` and
+`named_arguments_rejected.d` cover them.
 
 ## Language decision traceability
 

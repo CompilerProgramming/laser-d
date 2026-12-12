@@ -119,13 +119,54 @@ A cast target must be a supported Laser-D type and qualifier.
 
 Functions, function pointers, delegates, struct constructors, templates,
 operator calls, and UFCS calls use an explicit parenthesized argument list.
-Arguments bind positionally and are evaluated once. An omitted trailing
-parameter must have a supported default argument.
+Arguments bind positionally or, when written `name: value`, to the parameter or
+field with that name, and each is evaluated once. An omitted parameter must
+have a supported default argument. Named arguments are described in
+[Functions](function.md#named-arguments). Scalar construction, such as
+`int(1)`, does not accept named arguments.
+
+### Argument evaluation order
+
+Each argument is evaluated exactly once. The order in which the arguments of
+one call are evaluated is **unspecified**: a program must not depend on it,
+for example by passing two arguments whose side effects interact. Evaluate
+such expressions into local variables first when their order matters.
+
+The order is inherited from the upstream D compiler and may change with it.
+For information only, the current implementation behaves as follows:
+
+1. Each argument is first matched to its parameter, by position or by name.
+2. The arguments are then evaluated left to right in the order of the
+   parameters they were matched to, not the order in which they are written.
+3. A parameter that receives no argument has its default argument evaluated
+   at that parameter's position.
+
+```d
+int three(int a, int b, int c);
+
+// Currently evaluates g(), then h(), then f(). Do not rely on this.
+three(c: f(), a: g(), b: h());
+```
+
+With that behavior, positional arguments are evaluated in the order written,
+a UFCS receiver is evaluated first, struct literals evaluate their field
+values in field declaration order, and `extern(C)` callees behave the same as
+D callees. Calls written inside ImportC C source follow C, where argument
+evaluation order is also unspecified.
 
 ```text
 CallExpression:
     PostfixExpression ( )
-    PostfixExpression ( ArgumentList )
+    PostfixExpression ( NamedArgumentList )
+
+NamedArgumentList:
+    NamedArgument
+    NamedArgument ,
+    NamedArgument , NamedArgumentList
+
+NamedArgument:
+    Identifier : AssignExpression
+    AssignExpression
 
 ArgumentList:
     AssignExpression

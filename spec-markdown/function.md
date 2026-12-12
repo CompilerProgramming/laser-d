@@ -136,7 +136,7 @@ object's lifetime.
 
 ### Default arguments
 
-A value parameter may have a compile-time-valid default expression:
+A value parameter may have a default argument:
 
 ```d
 int scale(int value, int factor = 2)
@@ -150,7 +150,36 @@ int result()
 }
 ```
 
-The default is evaluated at the call site when the argument is omitted.
+A default argument is an ordinary expression, not necessarily a compile-time
+constant. It is checked for semantic validity and type-converted to the
+parameter type where the function is declared, so it may call functions,
+including `extern(C)` functions, but it cannot refer to other parameters of
+the same function.
+
+The default is evaluated at the call site, each time a call omits the argument,
+whether the argument is left out from the end of the argument list or skipped
+by [named arguments](#named-arguments). `__LINE__` used as a default takes the
+line of the call site:
+
+```d
+int line(int value = __LINE__)
+{
+    return value;
+}
+```
+
+A parameter without a default may follow one with a default. Such a parameter
+must always be supplied, either by name or positionally together with every
+parameter before it:
+
+```d
+int middleDefault(int first, int middle = 2, int last);
+
+int a = middleDefault(1, 5, 3);       // middle = 5
+int b = middleDefault(1, last: 3);    // middle = 2
+// middleDefault(1) and middleDefault(1, 3) are errors: `last` is missing.
+```
+
 Parentheses remain part of the call.
 
 ## Return values
@@ -237,6 +266,130 @@ Arguments are evaluated and matched to parameters using overload resolution.
 Each argument converts to its selected parameter type before the call.
 
 Calling through a null function pointer or delegate is invalid.
+
+### Named arguments
+
+An argument may name the parameter it binds to:
+
+```d
+int subtract(int minuend, int subtrahend)
+{
+    return minuend - subtrahend;
+}
+
+int seven()
+{
+    return subtract(subtrahend: 3, minuend: 10);
+}
+```
+
+Positional and named arguments may be mixed. A positional argument binds to
+the parameter after the previously bound one, and a named argument binds to the
+parameter with that name. Parameters that receive no argument must have a
+default argument, so a named argument can skip over defaulted parameters:
+
+```d
+int digits(int hundreds, int tens = 2, int units = 3);
+
+int value = digits(1, units: 9); // 129
+```
+
+Named arguments are accepted in calls to functions, `extern(C)` functions,
+struct constructors, function and delegate literals, delegates to struct
+methods, and function pointers and delegates whose type names its parameters.
+They also work in compile-time execution.
+
+When calling through a function pointer or delegate variable, the names come
+from the variable's type, not from the function or literal it holds. A type
+that does not name its parameters accepts only positional arguments:
+
+```d
+int delegate(int left, int right) typed = delegate int(int a, int b) => a - b;
+int four = typed(right: 1, left: 5); // `a:` and `b:` are errors
+
+int delegate(int, int) unnamed = typed;
+int six = unnamed(7, 1);             // names are errors
+```
+
+For a function template, a parameter skipped by named arguments takes its
+template default type, and a named argument may follow a variadic template
+argument sequence:
+
+```d
+int counted(Values...)(Values values, int scale = 1);
+
+int six = counted(1, 2, 3, scale: 2);
+```
+
+Instances of template structs behave like ordinary structs: their literals,
+constructors, methods, and member function templates accept named arguments,
+as do functions taking a template struct:
+
+```d
+struct Pair(First, Second = int)
+{
+    First first;
+    Second second;
+}
+
+Pair!int pair = Pair!int(second: 2, first: 1);
+```
+
+Named arguments apply only to run-time argument lists written in parentheses.
+Template arguments cannot be named: `Pair!(First: int)` is a syntax error.
+Operator expressions and index arguments inside `[]` cannot name arguments
+either; calls through `opCall`, `opDispatch`, and direct calls to operator
+methods can. See [Operator overloading](operatoroverloading.md#common-rules).
+
+The program is ill-formed if a name does not match a parameter, the same
+parameter is bound twice, or a positional argument would bind past the last
+parameter.
+
+The order in which arguments are evaluated is unspecified, and programs must
+not depend on it; see
+[Argument evaluation order](expression.md#argument-evaluation-order).
+
+For a C variadic function, the fixed parameters may be named, and the
+variadic values follow the last fixed parameter positionally:
+
+```d
+extern(C) int sprintf(char* buffer, const(char)* format, ...);
+
+sprintf(buffer: text.ptr, format: "%d-%d", 4, 2);
+```
+
+Overloads may differ only in parameter names. A named argument takes part in
+overload resolution: an overload with no parameter of that name does not
+match.
+
+```d
+int area(int width, int height);
+int area(int radius);
+
+int circle = area(radius: 3); // selects area(int radius)
+```
+
+#### Which names apply
+
+Parameter names come from the declaration the call resolves to. A function
+may be declared more than once with different names: a prototype and its
+definition, a C header and the C definition, or a D redeclaration of a C
+function. Each declaration offers its own names, and the compiler does not
+require them to agree, because separate declarations are generally not
+compiled together. A declaration that omits its parameter names, as C headers
+often do, accepts only positional arguments.
+
+```d
+int prototyped(int first, int second);
+int prototyped(int left, int right) { return left - right; }
+
+int a = prototyped(second: 1, first: 5); // names of the prototype
+int b = prototyped(right: 1, left: 5);   // names of the definition
+```
+
+Parameter names are therefore part of a declaration's source interface:
+renaming a parameter in a declaration can break calls that resolve to it and
+name that parameter.
 
 ## Overloading
 
@@ -482,6 +635,17 @@ int calculate()
 ```
 
 The call uses parentheses and ordinary overload resolution.
+
+The remaining arguments may be [named](#named-arguments). The expression
+before the dot always binds to the first parameter, so naming that parameter
+again is an error:
+
+```d
+int subtract(int minuend, int subtrahend);
+
+int seven = 10.subtract(subtrahend: 3);
+// 10.subtract(minuend: 3) is an error: `minuend` is bound twice.
+```
 
 ## Program entry point
 

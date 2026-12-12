@@ -102,6 +102,11 @@ enums, typedefs, and function pointers.
 - Structs and unions retain target C layout.
 - Enum constants and typedef names are visible through the imported module.
 - A C global denotes storage defined under the C translation unit's rules.
+- Laser-D callers may name the parameters of an imported C function using the
+  names in its imported declaration. Names used by the C definition in another
+  translation unit are not visible, and a declaration without parameter names
+  accepts only positional arguments. See
+  [Which names apply](function.md#which-names-apply).
 
 Importing declarations does not replace the need to compile and link the
 translation unit that supplies their definitions.
