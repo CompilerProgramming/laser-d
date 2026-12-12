@@ -48,6 +48,28 @@ statement must itself be supported by Laser-D.
 A block is a lexical sequence of statements enclosed by braces. Names declared
 within the block follow lexical scope.
 
+A local declaration cannot shadow a parameter or another local declaration of
+the same function that is visible from an enclosing scope. This applies to
+declarations in nested blocks, to `foreach` loop variables and indexes, to
+variables declared in any loop, `scope(exit)`, or `switch` body, and to
+`for` initializers. A member made visible by `with` cannot shadow a local
+either. A name may be reused in sibling scopes that do not overlap, inside a
+function literal (which is a separate function), and as a field of a nested
+struct.
+
+```d
+int sum(int[] values)
+{
+    int total;
+    foreach (value; values)
+        total += value;
+    foreach (value; values)     // allowed: the earlier `value` is out of scope
+        total += value;
+    // int total;               // error: shadows the earlier `total`
+    return total;
+}
+```
+
 A declaration statement introduces a supported local declaration. Its syntax
 and meaning are specified in [Declarations](types.md#declarations).
 

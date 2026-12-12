@@ -1128,11 +1128,18 @@ changes. Changes that Laser-D has not yet decided on are recorded as
 **Undecided** in `FEATURE_STATUS.md`. For DMD 2.114 these are:
 
 - the `@__ctfe` attribute;
-- the `foreach` shadowing error;
 - token-string line-ending normalization;
 - discarded assignments to struct rvalues;
 - two ImportC additions: single-argument `_Static_assert` and the
   construct-consideration pragmas.
+
+The 2.114 `foreach` shadowing change has also been reviewed. D already
+rejected a local shadowing another local of the same function; the one
+exception was a variable in the body of a `foreach` over `opApply`, because
+that body is compiled as a hidden delegate. 2.114 made that case an error
+too. Laser-D rejects `opApply` iteration, so the change does not affect it.
+Local shadowing is **Rejected** in every form Laser-D accepts, as
+`local_shadowing_rejected.d` and `local_shadowing_accepted.d` record.
 
 Preview switches and tuple unpacking, which 2.114 offers behind
 `-preview=tuples`, have since been decided: the switches are **Rejected**
