@@ -341,6 +341,12 @@ void makeNested(AggregateDeclaration _this)
     }
     if (_this.enclosing)
     {
+        if (_this.isStructDeclaration() && _this.getModule().filetype != FileType.c)
+        {
+            .error(_this.loc, "nested structs requiring a hidden context are not supported in Laser-D");
+            _this.errors = true;
+        }
+
         import dmd.typesem : alignment;
         //printf("makeNested %s, enclosing = %s\n", toChars(), enclosing.toChars());
         assert(t);
@@ -3542,6 +3548,14 @@ private extern(C++) final class DsymbolSemanticVisitor : Visitor
         }
 
     Ldtor:
+        if (sc._module.filetype != FileType.c && dsym.loc.isValid() &&
+            dsym.isDataseg() &&
+            !(dsym.storage_class & (STC.manifest | STC.immutable_ | STC.ctfe)))
+        {
+            .error(dsym.loc, "%s `%s` uses mutable global or static storage, which is not supported in Laser-D",
+                dsym.kind, dsym.toPrettyChars);
+        }
+
         /* Build code to execute destruction, if necessary
          */
         dsym.edtor = dsym.callScopeDtor(sc);
@@ -4554,6 +4568,14 @@ private extern(C++) final class DsymbolSemanticVisitor : Visitor
                     else
                         ctd.isMoveCtor = true;          // move constructor
                     assert(!(ctd.isCpCtor && ctd.isMoveCtor));
+
+                    if (!sc.inCfile)
+                    {
+                        const(char)* constructorKind = ctd.isCpCtor ? "copy" : "move";
+                        error(ctd.loc, "user-defined struct %s constructors are not supported in Laser-D",
+                            constructorKind);
+                        ctd.errors = true;
+                    }
                 }
             }
         }
@@ -4583,6 +4605,13 @@ private extern(C++) final class DsymbolSemanticVisitor : Visitor
         if (!ad)
         {
             eSink.error(pbd.loc, "postblit can only be a member of struct, not %s `%s`", p.kind(), p.toErrMsg());
+            pbd.type = Type.terror;
+            pbd.errors = true;
+            return;
+        }
+        if (pbd.ident == Id.postblit)
+        {
+            error(pbd.loc, "struct postblit constructors are not supported in Laser-D");
             pbd.type = Type.terror;
             pbd.errors = true;
             return;
@@ -4619,6 +4648,14 @@ private extern(C++) final class DsymbolSemanticVisitor : Visitor
         if (!ad)
         {
             eSink.error(dd.loc, "destructor can only be a member of aggregate, not %s `%s`", p.kind(), p.toErrMsg());
+            dd.type = Type.terror;
+            dd.errors = true;
+            return;
+        }
+
+        if (dd.ident == Id.dtor && ad.isStructDeclaration() && !ad.isUnionDeclaration())
+        {
+            error(dd.loc, "struct destructors are not supported in Laser-D");
             dd.type = Type.terror;
             dd.errors = true;
             return;

@@ -1,0 +1,175 @@
+Ddoc
+
+$(SPEC_S Template Mixins,
+
+$(HEADERNAV_TOC)
+
+$(LASER_NORMATIVE Template mixins compose already parsed declarations.
+A mixin-template declaration defines a parameterized declaration body, and a
+template-mixin instantiation inserts an instance of that body into a supported
+declaration scope.)
+
+$(P Template mixins are distinct from string mixins. They do not construct
+source text, re-run the parser, or permit a string to become a declaration,
+statement, expression, or type.)
+
+$(H2 $(LNAME2 grammar, Grammar))
+
+$(GRAMMAR
+$(GNAME TemplateMixinDeclaration):
+    $(D mixin template) $(GLINK_LEX Identifier) $(GLINK2 template, TemplateParameters) $(GLINK2 template, Constraint)$(OPT) $(D {) $(GLINK2 module, DeclDefs)$(OPT) $(D })
+
+$(GNAME TemplateMixin):
+    $(D mixin) $(GLINK MixinTemplateName) $(GLINK2 template, TemplateArguments)$(OPT) $(GLINK_LEX Identifier)$(OPT) $(D ;)
+    $(D mixin) $(GLINK_LEX Identifier) $(D =) $(GLINK MixinTemplateName) $(GLINK2 template, TemplateArguments)$(OPT) $(D ;)
+
+$(GNAME MixinTemplateName):
+    $(D .) $(GLINK MixinQualifiedIdentifier)
+    $(GLINK MixinQualifiedIdentifier)
+    $(GLINK2 type, Typeof) $(D .) $(GLINK MixinQualifiedIdentifier)
+
+$(GNAME MixinQualifiedIdentifier):
+    $(GLINK_LEX Identifier)
+    $(GLINK_LEX Identifier) $(D .) $(GSELF MixinQualifiedIdentifier)
+    $(GLINK2 template, TemplateInstance) $(D .) $(GSELF MixinQualifiedIdentifier)
+)
+
+$(H2 $(LNAME2 declarations, Mixin-Template Declarations))
+
+$(P A declaration begins with $(D mixin template), has the ordinary supported
+template parameter forms and optional constraint, and contains declarations.
+It can be instantiated only as a template mixin.)
+
+$(D_CODE
+mixin template Members(T, T initial = T.init)
+{
+    T value = initial;
+
+    T read()
+    {
+        return value;
+    }
+}
+)
+
+$(P Type, value, alias, and sequence parameters, defaults, specializations,
+and constraints follow the Laser-D template rules. The declarations in the
+body are checked under the ordinary Laser-D rules when instantiated.)
+
+$(H2 $(LNAME2 instantiation, Instantiation))
+
+$(P A template mixin is instantiated with $(D mixin Name!(arguments);).
+Arguments may be omitted when the declaration requires none. The selected
+template must be a mixin-template declaration or an ordinary template whose
+body is valid for mixin insertion.)
+
+$(D_CODE
+struct Container
+{
+    mixin Members!(int, 7);
+}
+
+static assert(Container.init.value == 7);
+)
+
+$(P An unnamed instance inserts its members directly into the receiving scope.
+A named instance places the inserted declarations under that instance name.)
+
+$(D_CODE
+union Storage
+{
+    mixin Members!uint namedMembers;
+}
+
+static assert(is(typeof(Storage.init.namedMembers.value) == uint));
+)
+
+$(H2 $(LNAME2 supported-scopes, Supported Scopes))
+
+$(P Template mixins may insert supported declarations at module scope, in
+structs and unions, within templates, and in function-local declaration
+scope.)
+
+$(UL
+$(LI At module scope they may introduce supported declarations such as
+aliases, manifest constants, functions, structs, unions, enums, and templates.)
+$(LI In a struct or union they may introduce supported fields, methods,
+constructors, operators, aliases, manifest constants, and nested declarations.)
+$(LI Within another template their declarations may depend on the enclosing
+template's compile-time parameters.)
+$(LI In a function they may introduce supported local declarations that do not
+require a rejected hidden context or named nested function.)
+)
+
+$(P Class and interface scopes do not exist in Laser-D. ImportC declarations
+remain governed by the separate ImportC rules.)
+
+$(H2 $(LNAME2 mixin_scope, Scope and Name Lookup))
+
+$(P Template arguments and names referenced by the mixin-template declaration
+are resolved according to the ordinary template rules. Inserted declarations
+become members of the receiving scope, or of the explicit named mixin instance
+when one is supplied.)
+
+$(P Name conflicts are diagnosed through ordinary declaration and overload
+rules. Naming a mixin instance can separate otherwise conflicting inserted
+member names.)
+
+$(P Lexical availability does not authorize hidden runtime capture. A local
+instantiation may use compile-time names visible at that point, but any
+inserted runtime declaration must still satisfy the closure, nested-function,
+and hidden-context restrictions.)
+
+$(H2 $(LNAME2 composition, Composition))
+
+$(P A mixin-template body may instantiate other supported templates and
+template mixins. Recursive composition must terminate within the compiler's
+normal template-instantiation limits.)
+
+$(P A template mixin may provide methods or operator hooks for a supported
+struct. Those declarations behave exactly as if written directly in that
+struct and receive no additional privileges.)
+
+$(H2 $(LNAME2 excluded-content, Excluded Content))
+
+$(LASER_EXCLUDED A template mixin cannot introduce or restore:)
+
+$(UL
+$(LI classes, interfaces, or C++ structs,)
+$(LI struct destructors, postblits, copy or move constructors, invariants, or
+$(D alias this),)
+$(LI named nested functions, capturing delegates, or hidden-context structs,)
+$(LI mutable global or static storage, module lifecycle functions, or
+threading features,)
+$(LI GC-backed arrays, associative arrays, allocation, or rejected types and
+qualifiers,)
+$(LI contracts, exceptions, unit-test blocks, inline
+assembly, or rejected attributes,)
+$(LI any other declaration excluded by the Laser-D specification.)
+)
+
+$(P Rejection applies when the invalid declaration is instantiated. Placing
+rejected syntax in a template does not make it part of Laser-D.)
+
+$(H2 $(LNAME2 string-mixins, String Mixins (Excluded)))
+
+$(LASER_EXCLUDED The following forms are not template mixins and remain
+rejected:)
+
+$(D_CODE
+mixin("int generated;");
+mixin("1 + 2");
+mixin("int");
+)
+
+$(P Laser-D never reparses a compile-time string as language syntax. Template
+mixins remain supported because their declaration bodies were parsed normally
+at their original source locations.)
+
+$(SPEC_SUBNAV_PREV_NEXT template, Templates, contracts, Function Contracts)
+)
+
+Macros:
+CHAPTER=23
+TITLE=Template Mixins
+_=

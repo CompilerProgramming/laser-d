@@ -1,0 +1,373 @@
+Ddoc
+
+$(SPEC_S Arrays,
+
+$(HEADERNAV_TOC)
+
+$(P This chapter defines Laser-D fixed-size arrays, non-owning slices, pointer
+ranges, and string storage. Associative arrays are not part of Laser-D and are
+specified only as a rejected feature in the associative-array chapter.)
+
+$(H2 $(LNAME2 array-kinds, Array Kinds))
+
+$(TABLE2 Laser-D array forms,
+    $(THEAD Syntax, Meaning)
+    $(TROW $(D T[n]), Fixed-size inline array containing $(D n) values)
+    $(TROW $(D T[]), Non-owning pointer-and-length slice)
+    $(TROW $(D T*), Pointer to one or more externally managed values)
+)
+
+$(LASER_NORMATIVE Fixed arrays and slices are value types. A fixed array owns
+its inline elements. A slice owns no elements and carries no allocation or
+lifetime management. The program is responsible for ensuring that a slice's
+backing storage remains alive.)
+
+$(H3 $(LNAME2 static-arrays, Fixed-Size Arrays))
+
+$(P A fixed-array dimension is an integral compile-time expression. Its element
+type and dimension form part of its type.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+int[4] values;
+static assert(values.length == 4);
+static assert(is(typeof(values) == int[4]));
+---
+)
+
+$(P Fixed arrays provide inline storage in local variables, permitted static
+storage, and containing aggregates. They are copied, passed, and returned by
+value. A zero-length fixed array is permitted. An array whose total size cannot
+be represented by the target object format is rejected.)
+
+$(H3 $(LNAME2 dynamic-arrays, Non-Owning Slices))
+
+$(P The D syntax $(D T[]) denotes a Laser-D slice containing a pointer and a
+length. A null slice has length zero and a null pointer. Multiple slices may
+refer to the same storage.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+int[4] storage;
+int[] all = storage[];
+int[] middle = storage[1 .. 3];
+---
+)
+
+$(LASER_REJECTED A slice is not a GC-backed dynamic container. No Laser-D
+operation implicitly allocates backing storage, changes its capacity, or
+extends its lifetime.)
+
+$(H3 $(LNAME2 pointers, Pointer Ranges))
+
+$(P A pointer has no associated length. Pointer arithmetic, indexing, and
+forming a slice from a pointer range are supported systems operations. The
+program must ensure that the addressed range is valid.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+int[] view(int* pointer, size_t count)
+{
+    return pointer[0 .. count];
+}
+---
+)
+
+$(H2 $(LNAME2 declarations, Array Declarations))
+
+$(GRAMMAR
+$(GNAME FixedArrayType):
+    $(GLINK2 type, Type) $(D [) $(EXPRESSION) $(D ])
+
+$(GNAME SliceType):
+    $(GLINK2 type, Type) $(D [])
+)
+
+$(P Array declarators may be nested. In $(D int[3][2]), the variable contains
+two elements, each of which is an $(D int[3]).)
+
+$(H2 $(LNAME2 literals, Array Initializers and Literals))
+
+$(LASER_NORMATIVE An array literal may initialize fixed storage when its target
+fixed-array type and dimensions are known from the declaration. The values are
+materialized directly in that storage and do not imply allocation.)
+
+---
+int[3] values = [1, 2, 3];
+int[2][2] matrix = [[1, 2], [3, 4]];
+---
+
+$(P A dimension written as $(D $) may be inferred from such an initializer when
+the complete fixed-array shape is unambiguous.)
+
+$(LASER_REJECTED An array literal without a fixed-storage target is a dynamic
+array literal and is not supported. In particular, $(D auto values = [1, 2,
+3]) is rejected. Associative-array literals are also rejected.)
+
+$(H2 $(LNAME2 indexing, Indexing))
+
+$(P Fixed arrays, slices, and pointers support indexing with an integral
+expression. For fixed arrays and slices, $(D $) denotes the current array or
+slice length within an index expression.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+int last(int[] values)
+{
+    return values[$ - 1];
+}
+---
+)
+
+$(P Indexing a fixed array or slice is bounds checked according to the selected
+compiler bounds-checking mode. Pointer indexing is unchecked and requires the
+program to provide a valid address.)
+
+$(H3 $(LNAME2 pointer-arithmetic, Pointer Arithmetic))
+
+$(P Addition and subtraction of an integral offset are supported for pointers.
+Subtracting pointers into the same allocation produces their element distance.
+The behavior is invalid when pointer arithmetic or dereferencing leaves the
+underlying allocation.)
+
+$(H2 $(LNAME2 slicing, Slicing))
+
+$(P A slice expression $(D value[lower .. upper]) creates a non-owning view of
+the half-open range from $(D lower) through $(D upper). It does not copy
+elements. Omitting both bounds with $(D value[]) selects the complete fixed
+array or slice.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+int[] middle(int[] values)
+{
+    return values[1 .. $ - 1];
+}
+---
+)
+
+$(P The bounds must satisfy $(D 0 <= lower <= upper <= value.length) for fixed
+arrays and slices. Pointer slicing relies on the program to supply a valid
+range.)
+
+$(H3 $(LNAME2 array-length, Array Length))
+
+$(P The $(D .length) property is read-only. A fixed array's length is a
+compile-time value. A slice's length is the number of elements in its current
+view.)
+
+$(LASER_REJECTED Assignment to slice $(D .length) is rejected because D uses it
+as a resizing operation. Laser-D slices cannot resize their backing storage.)
+
+$(H2 $(LNAME2 assignment, Assignment and Existing Storage))
+
+$(H3 $(LNAME2 static-array-assign, Fixed-Array Assignment))
+
+$(P Compatible fixed arrays may be assigned by value. Every element is copied
+into the destination's inline storage.)
+
+$(H3 $(LNAME2 array-copying, Slice Copying))
+
+$(P Slice assignment without brackets rebinds the slice value. Slice assignment
+with brackets copies values into existing destination storage.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+void copy(int[] destination, int[] source)
+{
+    destination[] = source[];
+}
+---
+)
+
+$(P Source and destination lengths must match. Element copying is supported
+only when the element operation itself is supported by Laser-D. The operation
+does not allocate.)
+
+$(H4 $(LNAME2 overlapping-copying, Overlapping Copying))
+
+$(P Overlapping slices of the same element type are copied with overlap-safe
+semantics. This does not extend the lifetime of either slice.)
+
+$(H3 $(LNAME2 array-setting, Array Filling))
+
+$(P Assigning one value to a full fixed array or slice fills the existing
+elements.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+void clear(int[] values)
+{
+    values[] = 0;
+}
+---
+)
+
+$(H2 $(LNAME2 comparison, Array and Slice Comparison))
+
+$(P $(D is) and $(D !is) compare slice identity. $(D ==) and $(D !=) compare
+supported array or slice values element by element. Character-array equality
+is supported when both operands have compatible element types.)
+
+$(LASER_REJECTED Ordered comparisons $(D <), $(D <=), $(D >), and $(D >=) on
+arrays or slices are rejected because upstream D lowers them through the
+unavailable D runtime $(D object.__cmp) hook.)
+
+$(H2 $(LNAME2 rejected-owning-operations, Rejected Owning Operations))
+
+$(LASER_REJECTED The following D array operations are not part of Laser-D:
+$(UL
+    $(LI array allocation with $(D new);)
+    $(LI dynamic array literals;)
+    $(LI concatenation with $(D ~) or $(D ~=);)
+    $(LI duplication through $(D .dup) or $(D .idup);)
+    $(LI capacity inspection or reservation through $(D .capacity) or
+        $(D .reserve);)
+    $(LI resizing by assigning $(D .length); and)
+    $(LI library or compiler behavior that assumes garbage-collected array
+        ownership.)
+))
+
+$(H2 $(LNAME2 array-operations, Element-Wise Operations))
+
+$(P Explicit loops and supported slice filling or copying operate on existing
+storage. D's broader vectorized array-expression surface is not implied by
+support for slices and remains outside the normative Laser-D array feature set
+unless separately reviewed.)
+
+$(H2 $(LNAME2 rectangular-arrays, Rectangular Fixed Arrays))
+
+$(P Multidimensional fixed arrays are arrays whose elements are themselves
+fixed arrays. Their layout is inline and rectangular.)
+
+$(SPEC_RUNNABLE_EXAMPLE_COMPILE
+---
+int[3][2] matrix;
+matrix[1][2] = 7;
+---
+)
+
+$(P A slice of a multidimensional fixed array views its outer elements. Each
+element retains its complete inner fixed-array type.)
+
+$(H2 $(LNAME2 array-properties, Array and Slice Properties))
+
+$(H3 $(LNAME2 length-property, `.length` Property))
+
+$(P Read-only $(D .length) is supported for fixed arrays and slices. Writes to
+slice $(D .length) are rejected.)
+
+$(H3 $(LNAME2 ptr-property, `.ptr` Property))
+
+$(P $(D .ptr) returns a pointer to the first element. For an empty or null
+slice, the pointer may be null. Obtaining a pointer does not transfer ownership
+or extend storage lifetime.)
+
+$(H3 $(LNAME2 func-as-property, Functions as Array Properties))
+
+$(LASER_REJECTED $(D .dup), $(D .idup), $(D .capacity), and $(D .reserve) are
+rejected. User-defined property syntax is rejected by the general Laser-D
+attribute and call rules.)
+
+$(H2 $(LNAME2 bounds, Bounds Checking))
+
+$(P Fixed-array and slice indexing and slicing use the compiler's bounds checks.
+Failure handling cannot depend on the D runtime in Laser-D builds. The precise
+runtime-free failure mechanism and command-line bounds-checking policy remain a
+separate implementation and portability concern.)
+
+$(H3 $(LNAME2 disable-bounds-check, Bounds-Check Configuration))
+
+$(P Compiler switches may alter generated bounds checks only where accepted by
+the Laser-D command-line policy. They do not make an otherwise invalid pointer
+or slice operation valid.)
+
+$(H2 $(LNAME2 array-initialization, Array Initialization))
+
+$(H3 $(LNAME2 default-initialization, Default Initialization))
+
+$(P A normally declared fixed array initializes each element using the
+element type's supported default initialization. A slice default-initializes to
+the null slice.)
+
+$(H3 $(LNAME2 void-initialization, Void Initialization))
+
+$(P Explicit $(D void) initialization follows the general Laser-D variable
+initialization rules and leaves elements uninitialized. Reading an element
+before it has been initialized is invalid.)
+
+$(H3 $(LNAME2 array-initializers, Fixed-Array Initializers))
+
+$(P A fixed-array initializer may provide element values directly or use a
+supported scalar fill. Nested initializers must match the complete rectangular
+shape. Conversion of every initializer value to the element type must be
+valid.)
+
+$(H3 $(LNAME2 static-init-static, Static Storage Initialization))
+
+$(P A fixed array in permitted static storage must have an initializer that is
+valid for static initialization. Laser-D's restrictions on mutable global and
+static storage apply independently.)
+
+$(H4 $(LNAME2 static-string, String Literal Initializers))
+
+$(P Character fixed arrays and immutable character slices may be initialized
+from compatible string literals. String literal storage is compiler-provided
+static storage.)
+
+$(H2 $(LNAME2 special-array, Character Arrays and Strings))
+
+$(H3 $(LNAME2 strings, Strings))
+
+$(P Laser-D has no distinct owning string type. A string literal is immutable
+static character storage and is normally viewed through $(D immutable(char)[]),
+$(D immutable(wchar)[]), or $(D immutable(dchar)[]). The conventional names
+$(D string), $(D wstring), and $(D dstring) are library aliases rather than
+intrinsic language types.)
+
+$(H4 $(LNAME2 string-literal-types, String Literal Types))
+
+$(P String suffixes and character width follow the lexical specification.
+String literals may be indexed, sliced, passed, returned, and compared for
+supported equality without allocation. Their elements cannot be mutated, and
+they do not implicitly convert to mutable character slices.)
+
+$(H4 $(LEGACY_LNAME2 strings_unicode, strings-unicode, Unicode))
+
+$(P $(D char), $(D wchar), and $(D dchar) retain D's UTF-8, UTF-16, and UTF-32
+code-unit meanings. Indexing operates on code units. Laser-D does not imply an
+allocating Unicode decoding or transcoding operation.)
+
+$(H4 $(LNAME2 char-pointers, Character Pointers and C Strings))
+
+$(P A character pointer has no length and is not inherently zero-terminated.
+C-string conventions are available through explicit C interoperability. The
+program must validate termination and storage lifetime.)
+
+$(H3 $(LNAME2 void_arrays, Void Slices))
+
+$(P $(D void[]) may represent an untyped non-owning byte extent for systems and
+C interoperability. It carries no element ownership and may be converted only
+where the ordinary Laser-D conversion rules permit.)
+
+$(H2 $(LNAME2 implicit-conversions, Conversions))
+
+$(P A fixed array converts to a slice of compatible element type by referencing
+its existing storage. Mutable storage may be viewed through a transitively
+immutable-compatible type only where the general qualifier rules permit; an
+immutable string literal never converts implicitly to a mutable slice.)
+
+$(P A slice-to-pointer conversion uses $(D .ptr) explicitly. Pointer-to-slice
+conversion requires an explicit pointer slice with bounds. These conversions
+do not allocate or transfer ownership.)
+
+$(H2 $(LNAME2 conformance, Conformance Boundary))
+
+$(P Laser-D array conformance requires positive coverage for fixed storage,
+non-owning views, indexing, slicing, copying, filling, strings, and supported
+comparisons, together with negative coverage for every rejected owning or
+runtime-dependent operation. A D array feature not specified in this chapter
+is not implied merely because upstream D accepts it.)
+
+$(SPEC_FOOTER)
+)

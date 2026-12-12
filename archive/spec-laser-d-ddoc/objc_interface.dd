@@ -1,0 +1,68 @@
+Ddoc
+
+$(SPEC_S Objective-C Interoperability (Excluded),
+
+$(HEADERNAV_TOC)
+
+$(LASER_NORMATIVE Objective-C interoperability is not part of Laser-D.
+$(D extern(Objective-C)) linkage is rejected on every declaration, independent
+of the compiler target or backend capabilities.)
+
+$(H2 $(LNAME2 rejected-surface, Rejected Surface))
+
+$(LASER_EXCLUDED Laser-D source cannot declare Objective-C:)
+
+$(UL
+$(LI classes, categories, or class extensions,)
+$(LI protocols or protocol conformance,)
+$(LI instance variables, properties, selectors, or methods,)
+$(LI standalone functions with Objective-C linkage,)
+$(LI message dispatch, class references, or protocol references.)
+)
+
+$(P The rejection applies before the declaration is lowered to an
+Objective-C ABI. No Objective-C name mangling, method family inference,
+ownership convention, exception convention, or runtime metadata is provided.)
+
+$(H2 $(LNAME2 predefined-version, Predefined Version))
+
+$(P The predefined version identifier $(D D_ObjectiveC) is never defined for
+Laser-D source. Targeting a platform with an Objective-C runtime does not
+change the Laser-D language surface.)
+
+$(H2 $(LNAME2 rationale, Rationale))
+
+$(P Objective-C interoperability introduces a separate object model, dynamic
+message dispatch, runtime metadata, ownership conventions, target-specific
+linking, and compiler-specific ABI behavior. Laser-D excludes classes and
+interfaces generally and does not expose this additional object system.)
+
+$(H2 $(LNAME2 alternatives, C Interface Alternative))
+
+$(P An Objective-C implementation may expose a C-callable wrapper using opaque
+pointers and explicit functions. Laser-D can declare that C interface without
+understanding Objective-C objects, selectors, or ownership rules.)
+
+$(D_CODE
+struct ForeignObject;
+
+extern(C):
+ForeignObject* foreign_object_create();
+int foreign_object_apply(ForeignObject* object, int value);
+void foreign_object_destroy(ForeignObject* object);
+)
+
+$(P The wrapper contract defines allocation, lifetime, nullability,
+thread-affinity, and error handling. These are not inferred by Laser-D.)
+
+$(H2 $(LNAME2 importc, ImportC))
+
+$(P ImportC retains its separately reviewed C declaration rules. Importing a C
+wrapper header does not enable Objective-C syntax or linkage in Laser-D source.)
+
+$(SPEC_SUBNAV_PREV_NEXT cpp_interface, Interfacing to C++, portability, Portability Guide)
+)
+
+Macros:
+CHAPTER=35
+TITLE=Objective-C Interoperability (Excluded)

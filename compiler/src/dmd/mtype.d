@@ -1392,14 +1392,12 @@ extern (C++) final class TypeFunction : TypeNext
 
         if (stc & STC.pure_)
             this.purity = PURE.fwdref;
-        if (stc & STC.nothrow_)
-            this.isNothrow = true;
-        if (stc & STC.nogc)
-            this.isNogc = true;
+        // Laser-D functions can neither throw nor use the D garbage
+        // collector. Make both guarantees part of every function type.
+        this.isNothrow = true;
+        this.isNogc = true;
         if (stc & STC.property)
             this.isProperty = true;
-        if (stc & STC.live)
-            this.isLive = true;
         if (stc & STC.ctfeOnly)
             this.isCtfeOnly = true;
 
@@ -1418,13 +1416,7 @@ extern (C++) final class TypeFunction : TypeNext
         if (stc & STC.rvalue)
             this.isRvalue = true;
 
-        this.trust = TRUST.default_;
-        if (stc & STC.safe)
-            this.trust = TRUST.safe;
-        else if (stc & STC.system)
-            this.trust = TRUST.system;
-        else if (stc & STC.trusted)
-            this.trust = TRUST.trusted;
+        this.trust = TRUST.system;
     }
 
     static TypeFunction create(Parameters* parameters, Type treturn, ubyte varargs, LINK linkage, StorageClass stc = STC.none) @safe

@@ -68,6 +68,29 @@ import dmd.typesem;
 import dmd.visitor;
 import dmd.visitor.statement_rewrite_walker;
 
+private bool isLegacyD1Operator(Identifier ident)
+{
+    if (!ident)
+        return false;
+
+    switch (ident.toString())
+    {
+    case "opAdd", "opAdd_r", "opSub", "opSub_r", "opMul", "opMul_r":
+    case "opDiv", "opDiv_r", "opMod", "opMod_r":
+    case "opAnd", "opOr", "opXor":
+    case "opShl", "opShl_r", "opShr", "opShr_r", "opUShr", "opUShr_r":
+    case "opCat", "opCat_r":
+    case "opPos", "opNeg", "opCom", "opPostInc", "opPostDec", "opStar":
+    case "opIn", "opIn_r":
+    case "opAddAssign", "opSubAssign", "opMulAssign", "opDivAssign":
+    case "opModAssign", "opAndAssign", "opOrAssign", "opXorAssign":
+    case "opShlAssign", "opShrAssign", "opUShrAssign", "opCatAssign":
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool addPostInvariant(FuncDeclaration _this)
 {
     static bool visitFuncDeclaration(FuncDeclaration _this)
@@ -475,10 +498,24 @@ void funcDeclarationSemantic(Scope* sc, FuncDeclaration funcdecl)
     funcdecl.parent = sc.parent;
     Dsymbol parent = funcdecl.toParent();
 
+    if (sc._module.filetype != FileType.c &&
+        !funcdecl.isGenerated &&
+        !funcdecl.isFuncLiteralDeclaration() &&
+        funcdecl.toParentDecl().isFuncDeclaration())
+    {
+        .error(funcdecl.loc, "named nested functions are not supported in Laser-D; use a module-level function or non-capturing function literal");
+        funcdecl.errors = true;
+    }
+
     funcdecl.foverrides.setDim(0); // reset in case semantic() is being retried for this function
 
     funcdecl.storage_class |= sc.stc & ~STC.ref_;
     AggregateDeclaration ad = funcdecl.isThis();
+    if (ad && sc._module.filetype != FileType.c && isLegacyD1Operator(funcdecl.ident))
+    {
+        .error(funcdecl.loc, "legacy D1 operator hook `%s` is not supported in Laser-D; use modern operator templates", funcdecl.ident.toChars());
+        funcdecl.errors = true;
+    }
     // Don't nest structs b/c of generated methods which should not access the outer scopes.
     // https://issues.dlang.org/show_bug.cgi?id=16627
     if (ad && !funcdecl.isGenerated)
@@ -1536,7 +1573,9 @@ private void initInferAttributes(FuncDeclaration fd)
 {
     //printf("initInferAttributes() for %s (%s)\n", toPrettyChars(), ident.toChars());
     TypeFunction tf = fd.type.toTypeFunction();
-    if (tf.purity == PURE.impure) // purity not specified
+    // Preserve upstream purity inference for ImportC. Laser-D functions are
+    // deliberately kept conservatively impure for sound C interoperability.
+    if (tf.purity == PURE.impure && fd.getModule().filetype == FileType.c)
         fd.purityInprocess = true;
 
     if (tf.trust == TRUST.default_)
@@ -3279,18 +3318,22 @@ bool isRootTraitsCompilesScope(Scope* sc) @safe
  +/
 extern (D) void checkMain(FuncDeclaration fd)
 {
-    if (fd.ident != Id.main || fd.isMember() || fd.isNested())
-        return; // Not a main function
+    if (fd.isMember() || fd.isNested())
+        return;
+
+    const isLaserDSource = fd.getModule().filetype != FileType.c;
+    if (isLaserDSource && (fd.isWinMain() || fd.isDllMain()))
+    {
+        .error(fd.loc, "`%s` entry points are not supported in Laser-D; use `extern(C) int main`", fd.ident.toChars());
+        return;
+    }
+
+    if (fd.ident != Id.main)
+        return;
 
     TypeFunction tf = fd.type.toTypeFunction();
 
     Type retType = tf.nextOf();
-    if (!retType)
-    {
-        // auto main(), check after semantic
-        assert(fd.inferRetType);
-        return;
-    }
 
     /// Checks whether `t` is equivalent to `char**`
     /// Ignores qualifiers and treats enums according to their base type
@@ -3314,6 +3357,37 @@ extern (D) void checkMain(FuncDeclaration fd)
     bool argerr;
 
     const linkage = fd.resolvedLinkage();
+    if (isLaserDSource)
+    {
+        bool valid = linkage == LINK.c &&
+                     retType &&
+                     retType.toBasetype().ty == Tint32 &&
+                     tf.parameterList.varargs == VarArg.none;
+
+        if (valid && nparams == 2)
+        {
+            auto argCount = tf.parameterList[0];
+            auto argPtr = tf.parameterList[1];
+            valid = !(argCount.storageClass & invalidSTC) &&
+                    argCount.type.toBasetype().ty == Tint32 &&
+                    !(argPtr.storageClass & invalidSTC) &&
+                    isCharPtrPtr(argPtr.type);
+        }
+        else if (nparams != 0)
+            valid = false;
+
+        if (!valid)
+            .error(fd.loc, "Laser-D entry point must be `extern(C) int main()` or `extern(C) int main(int, char**)`");
+        return;
+    }
+
+    if (!retType)
+    {
+        // auto main(), check after semantic
+        assert(fd.inferRetType);
+        return;
+    }
+
     if (linkage == LINK.d)
     {
         if (nparams == 1)

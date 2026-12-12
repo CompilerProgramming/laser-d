@@ -35,7 +35,7 @@ else
 enum projectRootDir = __FILE_FULL_PATH__.dirName.buildNormalizedPath("..", "..", "..");
 enum generatedDir = projectRootDir.buildPath("generated");
 
-enum dmdFilename = "dmd".setExtension(exeExtension);
+enum laserDFilename = "laserd".setExtension(exeExtension);
 
 enum compilerRootDir = __FILE_FULL_PATH__.dirName.buildNormalizedPath("..", "..");
 alias testPath = path => compilerRootDir.buildPath("test", path);
@@ -50,13 +50,17 @@ string buildOutputPath()
     return generatedDir.buildPath(os, build, dmdModel);
 }
 
-// auto-tester might run the test suite with a different $(MODEL) than DMD
-// has been compiled with. Hence we manually check which binary exists.
+// Laser-D currently supports x86-64 only. The compiler is built by Dub in the
+// repository root, so there is no generated/32 or generated/64 path from which
+// the test harness can infer its model.
 string dmdModel()
 {
-    const prefix = generatedDir.buildPath(os, build);
-    return environment.get("DMD_MODEL",
-        prefix.buildPath("64", dmdFilename).exists ? "64" : "32");
+    static string dmdModel;
+
+    if (dmdModel)
+        return dmdModel;
+
+    return dmdModel = environment.get("DMD_MODEL", "64");
 }
 
 string model()
@@ -66,7 +70,14 @@ string model()
 
 string dmdPath()
 {
-    return buildOutputPath.buildPath(dmdFilename);
+    const configured = environment.get("LASERD_COMPILER", "");
+    if (configured.length)
+        return configured;
+
+    const dubCompiler = projectRootDir.buildPath(laserDFilename);
+    return dubCompiler.exists
+        ? dubCompiler
+        : buildOutputPath.buildPath(laserDFilename);
 }
 
 string resultsDir()

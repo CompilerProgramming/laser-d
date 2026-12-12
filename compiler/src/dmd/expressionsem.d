@@ -2578,6 +2578,12 @@ private Expression resolveUFCSProperties(Scope* sc, Expression e1, Expression e2
     if (e is null)
         return null;
 
+    if (sc && !sc.inCfile)
+    {
+        error(loc, "function calls require explicit `()` in Laser-D");
+        return ErrorExp.get();
+    }
+
     // Rewrite
     if (e2)
     {
@@ -3640,6 +3646,17 @@ private Expression resolvePropertiesX(Scope* sc, Expression e1, Expression e2 = 
     Dsymbol s;
     Objects* tiargs;
     Type tthis;
+
+    Expression rejectImplicitCall()
+    {
+        if (sc && !sc.inCfile)
+        {
+            error(loc, "function calls require explicit `()` in Laser-D");
+            return ErrorExp.get();
+        }
+        return null;
+    }
+
     if (auto de = e1.isDotExp())
     {
         if (auto oe = de.e2.isOverExp())
@@ -3679,6 +3696,8 @@ private Expression resolvePropertiesX(Scope* sc, Expression e1, Expression e2 = 
             }
             if (fd)
             {
+                if (Expression rejected = rejectImplicitCall())
+                    return rejected;
                 Expression e = new CallExp(loc, e1, e2);
                 return e.expressionSemantic(sc);
             }
@@ -3701,6 +3720,8 @@ private Expression resolvePropertiesX(Scope* sc, Expression e1, Expression e2 = 
         }
         if (fd)
         {
+            if (Expression rejected = rejectImplicitCall())
+                return rejected;
             Expression e = new CallExp(loc, e1);
             if (e2)
             {
@@ -3792,6 +3813,8 @@ private Expression resolvePropertiesX(Scope* sc, Expression e1, Expression e2 = 
                 if (fd.errors)
                     return ErrorExp.get();
                 assert(fd.type.ty == Tfunction);
+                if (Expression rejected = rejectImplicitCall())
+                    return rejected;
                 Expression e = new CallExp(loc, e1, e2);
                 return e.expressionSemantic(sc);
             }
@@ -3804,6 +3827,8 @@ private Expression resolvePropertiesX(Scope* sc, Expression e1, Expression e2 = 
             TypeFunction tf = fd.type.isTypeFunction();
             if (!e2 || tf.isRef)
             {
+                if (Expression rejected = rejectImplicitCall())
+                    return rejected;
                 Expression e = new CallExp(loc, e1);
                 if (e2)
                 {
@@ -6127,6 +6152,9 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
             printf("ArrayLiteralExp::semantic('%s')\n", e.toChars());
         }
 
+        Type fixedArrayContext =
+            e.type && e.type.toBasetype().ty == Tsarray ? e.type : null;
+
         /* Perhaps an empty array literal [ ] should be rewritten as null?
          */
 
@@ -6145,6 +6173,12 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
 
         e.type = t0.arrayOf();
         e.type = e.type.typeSemantic(e.loc, sc);
+
+        if (!fixedArrayContext)
+        {
+            error(e.loc, "dynamic array literals are not supported in Laser-D");
+            return setError();
+        }
 
         /* Disallow array literals of type void being used.
          */
@@ -6213,6 +6247,9 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
         {
             printf("AssocArrayLiteralExp::semantic('%s')\n", e.toChars());
         }
+        error(e.loc, "associative array literals are not supported in Laser-D");
+        return setError();
+
         if (e.type)
         {
             // already done, but we might have missed generating type info
@@ -6614,6 +6651,9 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
                 printf("\tthisexp = %s\n", exp.thisexp.toChars());
             printf("\tnewtype: %s\n", exp.newtype.toChars());
         }
+
+        error(exp.loc, "`new` expressions are not supported in Laser-D because implicit allocation is disabled");
+        return setError();
 
         if (exp.placement)
         {
@@ -8307,6 +8347,12 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
                     return setError();
                 }
 
+                if (!sc.inCfile && ad.isStructDeclaration())
+                {
+                    error(exp.loc, "constructor delegation is not supported in Laser-D; initialize fields directly");
+                    return setError();
+                }
+
                 // https://issues.dlang.org/show_bug.cgi?id=18719
                 // If `exp` is a call expression to another constructor
                 // then it means that all struct/class fields will be
@@ -8969,6 +9015,10 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
         {
             printf("TypeidExp::semantic() %s\n", exp.toErrMsg());
         }
+
+        error(exp.loc, "`typeid` is not supported in Laser-D because runtime `TypeInfo` is disabled");
+        return setError();
+
         Type ta = isType(exp.obj);
         Expression ea = isExpression(exp.obj);
         Dsymbol sa = isDsymbol(exp.obj);
@@ -9579,6 +9629,9 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
             printf("ImportExp::semantic('%s')\n", e.toErrMsg());
         }
 
+        error(e.loc, "import expressions are not supported in Laser-D because compile-time file I/O is disabled");
+        return setError();
+
         auto se = semanticString(sc, e.e1, "file name argument");
         if (!se)
             return setError();
@@ -10021,6 +10074,19 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
             {
                 result = fieldLookup(exp.e1, sc, exp.ident, exp.arrow);
                 return;
+            }
+        }
+
+        if (exp.ident == Id.dup || exp.ident == Identifier.idPool("idup") ||
+            exp.ident == Identifier.idPool("capacity"))
+        {
+            exp.e1 = exp.e1.expressionSemantic(sc);
+            if (exp.e1.op == EXP.error)
+                return setError();
+            if (exp.e1.type.toBasetype().isStaticOrDynamicArray())
+            {
+                error(exp.loc, "GC-backed array property `%s` is not supported in Laser-D", exp.ident.toChars());
+                return setError();
             }
         }
 
@@ -12997,6 +13063,8 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
          */
         if (auto ale = exp.e1.isArrayLengthExp())
         {
+            error(exp.loc, "assignment to dynamic array `.length` is not supported in Laser-D");
+            return setError();
 
             // Ensure e1 is a modifiable lvalue
             auto ale1x = ale.e1.modifiableLvalue(sc, exp.e1);
@@ -13607,6 +13675,12 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
         if (exp.suggestOpOpAssign(sc, parent))
             return setError();
 
+        if (exp.e1.type && exp.e1.type.toBasetype().isStaticOrDynamicArray())
+        {
+            error(exp.loc, "array append is not supported in Laser-D");
+            return setError();
+        }
+
         if (SliceExp se = exp.e1.isSliceExp())
         {
             if (se.e1.type.toBasetype().ty == Tsarray)
@@ -14162,6 +14236,12 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
 
         Type tb1 = exp.e1.type.toBasetype();
         Type tb2 = exp.e2.type.toBasetype();
+
+        if (tb1.isStaticOrDynamicArray() || tb2.isStaticOrDynamicArray())
+        {
+            error(exp.loc, "array concatenation is not supported in Laser-D");
+            return setError();
+        }
 
         auto f1 = checkNonAssignmentArrayOp(exp.e1);
         auto f2 = checkNonAssignmentArrayOp(exp.e2);
@@ -14867,6 +14947,9 @@ private extern (C++) final class ExpressionSemanticVisitor : Visitor
 
             if (t1.isStaticOrDynamicArray() && t2.isStaticOrDynamicArray())
             {
+                error(exp.loc, "ordered array and slice comparisons are not supported in Laser-D");
+                return setError();
+
                 if (!verifyHookExist(exp.loc, *sc, Id.__cmp, "comparing arrays"))
                     return setError();
 
@@ -15918,6 +16001,7 @@ private bool expressionSemanticDone(Expression e)
         || e.isTypeExp() // stores its type in the Expression.type field
         || e.isCompoundLiteralExp() // stores its `(type) {}` in type field, gets rewritten to struct literal
         || e.isVarExp() // type sometimes gets set already before semantic
+        || (e.isArrayLiteralExp() && e.type.toBasetype().ty == Tsarray) // fixed-array initializer context
         || (e.isAssocArrayLiteralExp() && // semanticTypeInfo not run during initialization
             (!e.type.vtinfo || !e.isAssocArrayLiteralExp().lowering))
     );

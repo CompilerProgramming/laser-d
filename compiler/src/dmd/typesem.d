@@ -3528,6 +3528,13 @@ Type typeSemantic(Type type, Loc loc, Scope* sc)
         }
         else
             mtype.index = mtype.index.typeSemantic(loc, sc);
+
+        if (!sc.inCfile)
+        {
+            global.errorSink.error(loc, "associative array types are not supported in Laser-D");
+            return error();
+        }
+
         mtype.index = mtype.index.merge2();
 
         if (mtype.index.nextOf() && !mtype.index.nextOf().isImmutable())
@@ -3787,6 +3794,12 @@ Type typeSemantic(Type type, Loc loc, Scope* sc)
             tf.isNogc = true;
         if (sc.stc & STC.ref_)
             tf.isRef = true;
+        // Struct constructors return by reference internally to initialize in place.
+        if (tf.isRef && !tf.isCtor && loc.isValid() && sc._module.filetype != FileType.c)
+        {
+            global.errorSink.error(loc, "`ref` return values are not supported in Laser-D");
+            errors = true;
+        }
         if (sc.stc & STC.return_)
             tf.isReturn = true;
         if (sc.stc & STC.returnScope)
@@ -3813,12 +3826,21 @@ Type typeSemantic(Type type, Loc loc, Scope* sc)
 
         if (sc.stc & STC.property)
             tf.isProperty = true;
-        if (sc.stc & STC.live)
-            tf.isLive = true;
 
         tf.linkage = sc.linkage;
         if (tf.linkage == LINK.system)
             tf.linkage = target.systemLinkage();
+
+        if (sc._module.filetype != FileType.c &&
+            tf.parameterList.varargs != VarArg.none &&
+            (tf.parameterList.varargs != VarArg.variadic || sc.linkage != LINK.c))
+        {
+            if (tf.parameterList.varargs == VarArg.typesafe)
+                global.errorSink.error(loc, "typesafe variadic functions are not supported in Laser-D; use variadic template parameters or an explicit aggregate");
+            else
+                global.errorSink.error(loc, "D-style variadic functions are not supported in Laser-D; use `extern(C)` variadics for C interoperability");
+            errors = true;
+        }
 
         version (none)
         {
@@ -6336,6 +6358,11 @@ Expression dotExp(Type mt, Scope* sc, Expression e, Identifier ident, DotExpFlag
         }
         else if (ident == Id.im)
         {
+            if (!sc.inCfile)
+            {
+                global.errorSink.error(e.loc, "floating-point property `.im` is not supported in Laser-D");
+                return ErrorExp.get();
+            }
             Type t2;
             switch (mt.ty)
             {

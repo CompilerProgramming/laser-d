@@ -1,0 +1,58 @@
+Ddoc
+
+$(SPEC_S Checked Memory Safety (Excluded),
+
+$(HEADERNAV_TOC)
+
+$(LASER_NORMATIVE D's compiler-checked memory-safe subset is not part of
+Laser-D. Every function and function type is implicitly $(D @system), while
+explicit $(D @system), $(D @safe), and $(D @trusted) annotations are rejected.)
+
+$(H2 $(LNAME2 function-model, Fixed Function Model))
+
+$(P Safety inference is disabled. A function does not become $(D @safe)
+because its current body happens to use only operations accepted by D's safety
+checker, and a template instance does not infer a different safety mode from
+its arguments.)
+
+$(LASER_EXCLUDED The rejected syntax includes prefix and postfix safety
+attributes on functions and methods, attributes on function literals and
+templates, and safety attributes in function types or aliases.)
+
+$(H2 $(LNAME2 no-trusted-boundary, No Trusted Boundary))
+
+$(P $(D @trusted) cannot be used to assert that an unchecked implementation
+satisfies a safe interface. Laser-D has one explicit systems-programming model
+rather than separate safe, trusted, and system regions.)
+
+$(H2 $(LNAME2 consequences, Programmer Responsibility))
+
+$(P Laser-D permits supported pointer arithmetic, casts, address-taking,
+manual storage management, and foreign calls without claiming compiler-proven
+memory safety. The programmer and foreign API contracts are responsible for
+bounds, alignment, initialization, aliasing, lifetime, ownership, and valid
+deallocation.)
+
+$(P This decision does not weaken ordinary type checking or other Laser-D
+restrictions. Rejected classes, GC operations, lifetime annotations, runtime
+metadata, and language concurrency features remain rejected independently.)
+
+$(H2 $(LNAME2 rationale, Rationale))
+
+$(P A partially retained safety system would make guarantees depend on
+inference, transitive call graphs, templates, library annotations, and trusted
+escape hatches. Laser-D instead makes the absence of checked safety uniform and
+visible at the language level.)
+
+$(H2 $(LNAME2 alternatives, External Validation))
+
+$(P Projects may apply code review, static analysis, sanitizers, restricted
+coding standards, or verified foreign components. Those tools and policies are
+outside the Laser-D language contract.)
+
+$(SPEC_SUBNAV_PREV_NEXT entity, Named Character Entities, abi, Application Binary Interface)
+)
+
+Macros:
+CHAPTER=38
+TITLE=Checked Memory Safety (Excluded)

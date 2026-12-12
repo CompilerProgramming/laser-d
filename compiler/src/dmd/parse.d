@@ -428,6 +428,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                             if (isDeclaration(&token, NeedDeclaratorId.mustIfDstyle, TOK.reserved, null))
                                 goto Ldeclaration;
                             // mixin(string)
+                            error(loc, "string mixin declarations are not supported in Laser-D");
                             nextToken();
                             auto exps = parseArguments();
                             check(TOK.semicolon);
@@ -511,53 +512,10 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 goto Lerror;
 
             case TOK.unittest_:
-                /**
-                 * Ignore unittests in non-root modules.
-                 *
-                 * This mainly means that unittests *inside templates* are only
-                 * ever instantiated if the module lexically declaring the
-                 * template is one of the root modules.
-                 *
-                 * E.g., compiling some project with `-unittest` does NOT
-                 * compile and later run any unittests in instantiations of
-                 * templates declared in other libraries.
-                 *
-                 * Declaring unittests *inside* templates is considered an anti-
-                 * pattern. In almost all cases, the unittests don't depend on
-                 * the template parameters, but instantiate the template with
-                 * fixed arguments (e.g., Nullable!T unittests instantiating
-                 * Nullable!int), so compiling and running identical tests for
-                 * each template instantiation is hardly desirable.
-                 * But adding a unittest right below some function being tested
-                 * is arguably good for locality, so unittests end up inside
-                 * templates.
-                 * To make sure a template's unittests are run, it should be
-                 * instantiated in the same module, e.g., some module-level
-                 * unittest.
-                 *
-                 * Another reason for ignoring unittests in templates from non-
-                 * root modules is for template codegen culling via
-                 * TemplateInstance.needsCodegen(). If the compiler decides not
-                 * to emit some Nullable!bool because there's an existing
-                 * instantiation in some non-root module, it has no idea whether
-                 * that module was compiled with -unittest too, and so whether
-                 * Nullable!int (instantiated in some unittest inside the
-                 * Nullable template) can be culled too. By ignoring unittests
-                 * in non-root modules, the compiler won't consider any
-                 * template instantiations in these unittests as candidates for
-                 * further codegen culling.
-                 */
-                // The isRoot check is here because it can change after parsing begins (see dmodule.d)
-                if (doUnittests && mod.isRoot())
                 {
-                    linkage = LINK.d; // unittests have D linkage
-                    s = parseUnitTest(pAttrs);
-                    if (*pLastDecl)
-                        (*pLastDecl).ddocUnittest = cast(AST.UnitTestDeclaration)s;
-                }
-                else
-                {
-                    // Skip over unittest block by counting { }
+                    error(token.loc, "`unittest` blocks are not supported in Laser-D; use explicit test functions and an explicit C entry point");
+
+                    // Skip over the rejected block by counting braces.
                     Loc loc = token.loc;
                     int braces = 0;
                     while (1)
@@ -585,8 +543,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                         }
                         break;
                     }
-                    // Workaround 14894. Add an empty unittest declaration to keep
-                    // the number of symbols in this scope independent of -unittest.
+
+                    // Preserve declaration indexing after reporting the rejection.
                     s = new AST.UnitTestDeclaration(loc, token.loc, STC.none, null);
                 }
                 break;
@@ -1423,6 +1381,12 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
      */
     private STC appendStorageClass(STC orig, STC added)
     {
+        if (added & (STC.nothrow_ | STC.nogc))
+        {
+            const(char)* attribute = added & STC.nothrow_ ? "nothrow" : "@nogc";
+            error("attribute `%s` is implicit in Laser-D and cannot be specified", attribute);
+        }
+
         void checkConflictSTCGroup(bool at = false)(STC group)
         {
             if (added & group && orig & group & ((orig & group) - 1))
@@ -1541,12 +1505,25 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
      */
     private STC parseAttribute(ref AST.Expressions* udas)
     {
+        const attributeLoc = token.loc;
         nextToken();
         if (token.value == TOK.identifier)
         {
             // If we find a builtin attribute, we're done, return immediately.
             if (STC stc = isBuiltinAtAttribute(token.ident))
+            {
+                if (stc & STC.safeGroup)
+                    error(attributeLoc, "attribute `@%s` is not supported in Laser-D; all functions are implicitly `@system`", token.ident.toChars());
+                else if (stc & STC.live)
+                    error(attributeLoc, "attribute `@live` is not supported in Laser-D");
+                else if (stc & STC.property)
+                    error(attributeLoc, "attribute `@property` is not supported in Laser-D; call functions explicitly");
+                else if (stc & STC.disable)
+                    error(attributeLoc, "attribute `@disable` is not supported in Laser-D");
                 return stc;
+            }
+
+            error(attributeLoc, "user-defined attributes are not supported in Laser-D");
 
             // Allow identifier, template instantiation, or function call
             // for `@Argument` (single UDA) form.
@@ -1595,6 +1572,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
         if (token.value == TOK.leftParenthesis)
         {
+            error(attributeLoc, "user-defined attributes are not supported in Laser-D");
+
             // Multi-UDAs ( `@( ArgumentList )`) form, concatenate with existing
             if (peekNext() == TOK.rightParenthesis)
                 error("empty attribute list is not allowed");
@@ -1609,6 +1588,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
         if (auto o = parseTemplateSingleArgument())
         {
+            error(attributeLoc, "user-defined attributes are not supported in Laser-D");
+
             if (udas is null)
                 udas = new AST.Expressions();
             udas.push(templateArgToExp(o, token.loc));
@@ -1635,6 +1616,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             switch (token.value)
             {
             case TOK.const_:
+                error(token.loc, "`const` function qualifiers are not supported in Laser-D; use `immutable` for a permanently unmodifiable receiver");
                 stc = STC.const_;
                 break;
 
@@ -1660,6 +1642,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
 
             case TOK.return_:
             {
+                error(token.loc, "`return` function qualifiers are not supported in Laser-D; receiver lifetime relationships are inferred");
                 stc = STC.return_;
                 TOK next = peekNext();
                 if (next == TOK.scope_)     // recognize the `return scope` pair
@@ -1678,6 +1661,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             }
 
             case TOK.scope_:
+                error(token.loc, "`scope` function qualifiers are not supported in Laser-D; receiver lifetime relationships are inferred");
                 stc = STC.scope_;
                 break;
 
@@ -2237,10 +2221,12 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             goto LabelX;
 
         case TOK.int128:
+            error("type `cent` is not supported in Laser-D");
             ta = AST.Type.tint128;
             goto LabelX;
 
         case TOK.uns128:
+            error("type `ucent` is not supported in Laser-D");
             ta = AST.Type.tuns128;
             goto LabelX;
 
@@ -2253,30 +2239,37 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             goto LabelX;
 
         case TOK.float80:
+            error("type `real` is not supported in Laser-D; use `double` instead");
             ta = AST.Type.tfloat80;
             goto LabelX;
 
         case TOK.imaginary32:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             ta = AST.Type.timaginary32;
             goto LabelX;
 
         case TOK.imaginary64:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             ta = AST.Type.timaginary64;
             goto LabelX;
 
         case TOK.imaginary80:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             ta = AST.Type.timaginary80;
             goto LabelX;
 
         case TOK.complex32:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             ta = AST.Type.tcomplex32;
             goto LabelX;
 
         case TOK.complex64:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             ta = AST.Type.tcomplex64;
             goto LabelX;
 
         case TOK.complex80:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             ta = AST.Type.tcomplex80;
             goto LabelX;
 
@@ -2307,10 +2300,6 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         case TOK.uns128Literal:
         case TOK.float32Literal:
         case TOK.float64Literal:
-        case TOK.float80Literal:
-        case TOK.imaginary32Literal:
-        case TOK.imaginary64Literal:
-        case TOK.imaginary80Literal:
         case TOK.null_:
         case TOK.true_:
         case TOK.false_:
@@ -2327,10 +2316,17 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         case TOK.functionString:
         case TOK.prettyFunction:
         case TOK.this_:
-            {
-                // Template argument is an expression
-                return parsePrimaryExp();
-            }
+            return parsePrimaryExp();
+
+        case TOK.float80Literal:
+            error("`real` literals are not supported in Laser-D; use a `double` literal without the `L` suffix");
+            return parsePrimaryExp();
+
+        case TOK.imaginary32Literal:
+        case TOK.imaginary64Literal:
+        case TOK.imaginary80Literal:
+            error("imaginary literals are not supported in Laser-D");
+            return parsePrimaryExp();
         default:
             return null;
         }
@@ -2452,6 +2448,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 return invalidLinkage();
 
             nextToken();
+            error("Objective-C linkage is not supported in Laser-D");
             return returnLinkage(LINK.objc);
         }
         else if (id != Id.C)
@@ -2461,6 +2458,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             return returnLinkage(LINK.c);
 
         nextToken();
+        error("C++ linkage is not supported in Laser-D; expose a C ABI instead");
         if (token.value != TOK.comma) // , namespaces or class or struct
             return returnLinkage(LINK.cpp);
 
@@ -2727,6 +2725,9 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         auto parameterList = parseParameterList(null);
         stc = parsePostfix(stc, &udas);
 
+        if (stc & STC.ref_)
+            error(loc, "`ref` return values are not supported in Laser-D");
+
         if (parameterList.varargs != VarArg.none || AST.Parameter.dim(parameterList.parameters) != 0)
         {
             if (stc & STC.static_)
@@ -2810,6 +2811,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     {
         //Expressions *udas = NULL;
         const loc = token.loc;
+        error(loc, "module lifecycle constructors are not supported in Laser-D");
         STC stc = getStorageClass!AST(pAttrs);
 
         nextToken();
@@ -2844,6 +2846,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     {
         AST.Expressions* udas = null;
         const loc = token.loc;
+        error(loc, "module lifecycle destructors are not supported in Laser-D");
         STC stc = getStorageClass!AST(pAttrs);
 
         nextToken();
@@ -2959,6 +2962,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
     private AST.Dsymbol parseInvariant(PrefixAttributes!AST* pAttrs)
     {
         const loc = token.loc;
+        error("invariant declarations are not supported in Laser-D");
         STC stc = getStorageClass!AST(pAttrs);
 
         nextToken();
@@ -3159,25 +3163,32 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                     goto L2;
 
                 case TOK.lazy_:
+                    error(token.loc, "`lazy` parameters are not supported in Laser-D; use `in`, `out`, or `ref`");
                     stc = STC.lazy_;
                     goto L2;
 
                 case TOK.scope_:
+                    error(token.loc, "`scope` parameters are not supported in Laser-D; use `in`, `out`, or `ref`");
                     stc = STC.scope_;
                     goto L2;
 
                 case TOK.final_:
+                    error(token.loc, "`final` parameters are not supported in Laser-D; use `in`, `out`, or `ref`");
                     stc = STC.final_;
                     goto L2;
 
                 case TOK.auto_:
                     stc = STC.auto_;
                     if (peekNext() == TOK.ref_)
+                    {
+                        error(token.loc, "`auto ref` parameters are not supported in Laser-D; use `ref`");
                         stc |= STC.autoref;
+                    }
                     goto L2;
 
                 case TOK.return_:
                 {
+                    error(token.loc, "`return` parameter annotations are not supported in Laser-D; use `in`, `out`, or `ref`");
                     stc = STC.return_;
                     TOK next = peekNext();
                     if (next == TOK.scope_)    // recognize the `return scope` pair
@@ -3562,6 +3573,16 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             }
         }
 
+        if (tok == TOK.interface_ && id == Id.IUnknown)
+            error(loc, "COM interfaces are not supported in Laser-D");
+        else if (linkage == LINK.d)
+        {
+            if (tok == TOK.class_)
+                error(loc, "native D class declarations are not supported in Laser-D");
+            else if (tok == TOK.interface_)
+                error(loc, "native D interface declarations are not supported in Laser-D");
+        }
+
         // Collect base class(es)
         AST.BaseClasses* baseclasses = null;
         if (token.value == TOK.colon)
@@ -3927,8 +3948,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             }
             else if (token.value == TOK.float64)   // if `long double`
             {
-                error("use `real` instead of `long double`");
-                t = AST.Type.tfloat80;
+                error("`long double` is not supported in Laser-D; use `double` instead");
+                t = AST.Type.tfloat64;
                 nextToken();
             }
             break;
@@ -3938,10 +3959,12 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             goto LabelX;
 
         case TOK.int128:
+            error("type `cent` is not supported in Laser-D");
             t = AST.Type.tint128;
             goto LabelX;
 
         case TOK.uns128:
+            error("type `ucent` is not supported in Laser-D");
             t = AST.Type.tuns128;
             goto LabelX;
 
@@ -3954,30 +3977,37 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             goto LabelX;
 
         case TOK.float80:
+            error("type `real` is not supported in Laser-D; use `double` instead");
             t = AST.Type.tfloat80;
             goto LabelX;
 
         case TOK.imaginary32:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.timaginary32;
             goto LabelX;
 
         case TOK.imaginary64:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.timaginary64;
             goto LabelX;
 
         case TOK.imaginary80:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.timaginary80;
             goto LabelX;
 
         case TOK.complex32:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.tcomplex32;
             goto LabelX;
 
         case TOK.complex64:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.tcomplex64;
             goto LabelX;
 
         case TOK.complex80:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.tcomplex80;
             goto LabelX;
 
@@ -4030,6 +4060,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         case TOK.mixin_:
             // https://dlang.org/spec/expression.html#mixin_types
             loc = token.loc;
+            error(loc, "string mixin types are not supported in Laser-D");
             nextToken();
             if (token.value != TOK.leftParenthesis)
                 error(token.loc, "found `%s` when expecting `%s` following `mixin`", token.toChars(), Token.toChars(TOK.leftParenthesis));
@@ -4887,6 +4918,13 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             Identifier ident;
             auto t = parseDeclarator(ts, alt, &ident, &tpl, storage_class, &disable, &udas);
             assert(t);
+            AST.TypeFunction declaredFunctionType;
+            if (t.ty == Tfunction)
+                declaredFunctionType = cast(AST.TypeFunction)t;
+            else if ((t.ty == Tpointer || t.ty == Tdelegate) && (cast(AST.TypeNext)t).next.ty == Tfunction)
+                declaredFunctionType = cast(AST.TypeFunction)(cast(AST.TypeNext)t).next;
+            if (declaredFunctionType && ((storage_class & STC.ref_) || declaredFunctionType.isRef))
+                error(loc, "`ref` return values are not supported in Laser-D");
             if (!tfirst)
                 tfirst = t;
             else if (t != tfirst)
@@ -5194,6 +5232,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
          */
         if (token.value == TOK.identifier && peekNext() == TOK.this_)
         {
+            error(loc, "`alias this` declarations are not supported in Laser-D");
             auto s = new AST.AliasThis(loc, token.ident);
             nextToken();
             check(TOK.this_);
@@ -5219,6 +5258,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
          */
         if (token.value == TOK.this_ && peekNext() == TOK.assign && peekNext2() == TOK.identifier)
         {
+            error(loc, "`alias this` declarations are not supported in Laser-D");
             check(TOK.this_);
             check(TOK.assign);
             auto s = new AST.AliasThis(loc, token.ident);
@@ -5565,6 +5605,8 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         }
 
         auto tf = new AST.TypeFunction(parameterList, tret, linkage, stc);
+        if (stc & STC.ref_)
+            error(loc, "`ref` return values are not supported in Laser-D");
         tf = cast(AST.TypeFunction)AST.addSTC(tf, stc);
         auto fd = new AST.FuncLiteralDeclaration(loc, Loc.initial, tf, save, null, null, stc & STC.auto_);
 
@@ -5638,6 +5680,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             goto default;
 
         case TOK.do_:
+            error(token.loc, "contract-style `do` function bodies are not supported in Laser-D; use `{ ... }`");
             nextToken();
             f.fbody = parseStatement(ParseStatementFlags.curly);
             f.endloc = endloc;
@@ -5656,6 +5699,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             // in { statements... }
             // in (expression)
             auto loc = token.loc;
+            error(loc, "`in` function contracts are not supported in Laser-D");
             nextToken();
             if (!f.frequires)
             {
@@ -5695,6 +5739,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             // out (identifier) { statements... }
             // out (identifier; expression)
             auto loc = token.loc;
+            error(loc, "`out` function contracts are not supported in Laser-D");
             nextToken();
             if (!f.fensures)
             {
@@ -6467,17 +6512,11 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 if (tv == TOK.leftParenthesis)
                 {
                     // mixin(string)
-                    AST.Expression e = parseAssignExp();
+                    error(loc, "string mixin statements are not supported in Laser-D");
+                    nextToken();
+                    auto exps = parseArguments();
                     check(TOK.semicolon, "mixin");
-                    if (e.op == EXP.mixin_)
-                    {
-                        AST.MixinExp cpe = cast(AST.MixinExp)e;
-                        s = new AST.MixinStatement(loc, cpe.exps);
-                    }
-                    else
-                    {
-                        s = new AST.ExpStatement(loc, e);
-                    }
+                    s = new AST.MixinStatement(loc, exps);
                     break;
                 }
                 else if (tv == TOK.template_)
@@ -6676,9 +6715,15 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 if (id == Id.exit)
                     t = TOK.onScopeExit;
                 else if (id == Id.failure)
+                {
                     t = TOK.onScopeFailure;
+                    error(token.loc, "`scope(failure)` is not supported in Laser-D because D exception handling is disabled");
+                }
                 else if (id == Id.success)
+                {
                     t = TOK.onScopeSuccess;
+                    error(token.loc, "`scope(success)` is not supported in Laser-D; use `scope(exit)` for deterministic cleanup");
+                }
                 else
                     error("valid scope identifiers are `exit`, `failure`, or `success`, not `%s`", id.toChars());
                 nextToken();
@@ -8543,21 +8588,25 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             break;
 
         case TOK.float80Literal:
+            error("`real` literals are not supported in Laser-D; use a `double` literal without the `L` suffix");
             e = new AST.RealExp(loc, token.floatvalue, AST.Type.tfloat80);
             nextToken();
             break;
 
         case TOK.imaginary32Literal:
+            error("imaginary literals are not supported in Laser-D");
             e = new AST.RealExp(loc, token.floatvalue, AST.Type.timaginary32);
             nextToken();
             break;
 
         case TOK.imaginary64Literal:
+            error("imaginary literals are not supported in Laser-D");
             e = new AST.RealExp(loc, token.floatvalue, AST.Type.timaginary64);
             nextToken();
             break;
 
         case TOK.imaginary80Literal:
+            error("imaginary literals are not supported in Laser-D");
             e = new AST.RealExp(loc, token.floatvalue, AST.Type.timaginary80);
             nextToken();
             break;
@@ -8603,6 +8652,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             break;
 
         case TOK.interpolated:
+            error(loc, "interpolated expression sequences are not supported in Laser-D; use ordinary strings and explicit formatting or arguments");
             e = new AST.InterpExp(loc, token.interpolatedSet, token.postfix);
             nextToken();
             break;
@@ -8684,10 +8734,12 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             goto LabelX;
 
         case TOK.int128:
+            error("type `cent` is not supported in Laser-D");
             t = AST.Type.tint128;
             goto LabelX;
 
         case TOK.uns128:
+            error("type `ucent` is not supported in Laser-D");
             t = AST.Type.tuns128;
             goto LabelX;
 
@@ -8700,30 +8752,37 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
             goto LabelX;
 
         case TOK.float80:
+            error("type `real` is not supported in Laser-D; use `double` instead");
             t = AST.Type.tfloat80;
             goto LabelX;
 
         case TOK.imaginary32:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.timaginary32;
             goto LabelX;
 
         case TOK.imaginary64:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.timaginary64;
             goto LabelX;
 
         case TOK.imaginary80:
+            error("imaginary type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.timaginary80;
             goto LabelX;
 
         case TOK.complex32:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.tcomplex32;
             goto LabelX;
 
         case TOK.complex64:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.tcomplex64;
             goto LabelX;
 
         case TOK.complex80:
+            error("complex type `%s` is not supported in Laser-D", token.toChars());
             t = AST.Type.tcomplex80;
             goto LabelX;
 
@@ -8916,6 +8975,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         case TOK.mixin_:
             {
                 // https://dlang.org/spec/expression.html#mixin_expressions
+                error(loc, "string mixin expressions are not supported in Laser-D");
                 nextToken();
                 if (token.value != TOK.leftParenthesis)
                     error(token.loc, "found `%s` when expecting `%s` following `mixin`", token.toChars(), Token.toChars(TOK.leftParenthesis));
@@ -9019,7 +9079,10 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
                 check(loc, TOK.rightBracket);
 
                 if (keys)
+                {
+                    error(loc, "associative array literals are not supported in Laser-D");
                     e = new AST.AssocArrayLiteralExp(loc, keys, values);
+                }
                 else
                     e = new AST.ArrayLiteralExp(loc, null, values);
                 break;
@@ -9910,6 +9973,7 @@ class Parser(AST, Lexer = dmd.lexer.Lexer) : Lexer
         // An anonymous nested class starts with "class"
         if (token.value == TOK.class_)
         {
+            error(token.loc, "native D class declarations are not supported in Laser-D");
             nextToken();
             if (token.value == TOK.leftParenthesis)
             {

@@ -1,0 +1,50 @@
+Ddoc
+
+$(SPEC_S Interpolation Expression Sequences,
+
+$(HEADERNAV_TOC)
+
+$(P_LASER_D Laser-D does not support interpolation expression sequences.
+Their string-like spelling does not construct a string and hides template,
+automatic-import, and source-reparsing machinery.)
+
+$(H2 $(LNAME2 syntax, Rejected Syntax))
+
+$(LASER_REJECTED All interpolation expression sequence forms are rejected:
+
+$(D_CODE
+i"value: $(value)"
+i`value: $(value)`
+iq{value: $(value)}
+)
+
+The lexer recognizes these forms so that the compiler can issue a precise
+Laser-D diagnostic. No interpolation expression reaches semantic lowering.)
+
+$(H2 $(LNAME2 rationale, Rationale))
+
+$(P In D, an interpolation expression sequence lowers to several expressions:
+header and footer sentinels, template-instantiated metadata for literal and
+expression segments, and the embedded values themselves. The result is a
+tuple-like sequence rather than a character string.)
+
+$(P The lowering also automatically imports $(D core.interpolation) and
+reparses the stored source text of each embedded expression through an internal
+string-mixin node. Laser-D rejects this hidden text-to-language boundary along
+with source-level string mixins. Converting the sequence to text additionally
+requires a formatting implementation and may allocate.)
+
+$(H2 $(LNAME2 alternatives, Explicit Alternatives))
+
+$(P Programs use ordinary immutable string literals and pass values explicitly
+to a formatting or output function. A variadic template API may remain
+available when its arguments are written explicitly at the call site; the
+rejection applies to interpolation-expression syntax and its implicit
+lowering.)
+
+$(SPEC_SUBNAV_PREV_NEXT lex, Lexical, grammar, Grammar)
+)
+
+Macros:
+CHAPTER = 3
+TITLE = Interpolation Expression Sequences

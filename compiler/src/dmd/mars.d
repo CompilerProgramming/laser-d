@@ -302,8 +302,10 @@ void getenv_setargv(const(char)* envvalue, Strings* args)
 }
 
 /**
- * Parse command line arguments for the last instance of -m32, -m64, -m32mscoff, -marm64
+ * Parse command line arguments for the last instance of -m64 or -marm64
  * to detect the desired architecture.
+ * Laser-D rejects the 32-bit switches during full option processing, so they
+ * must not select a 32-bit configuration section here.
  *
  * Params:
  *   args = Command line arguments
@@ -311,8 +313,7 @@ void getenv_setargv(const(char)* envvalue, Strings* args)
  *          Should be "32", "64", or "arm64"
  *
  * Returns:
- *   "32", or "64" if the "-m32", "-m64" flags were passed,
- *   respectively. If they weren't, return `arch`.
+ *   "64" if `-m64` was passed. Otherwise return `arch`.
  */
 const(char)[] parse_arch_arg(Strings* args, const(char)[] arch)
 {
@@ -322,9 +323,7 @@ const(char)[] parse_arch_arg(Strings* args, const(char)[] arch)
 
         switch (arg)
         {
-            case "-m32":
             case "-m64":
-            case "-m32mscoff":
                 arch = arg[2 .. 4];
                 continue;
             case "-marm64":
@@ -1004,9 +1003,8 @@ bool parseCommandLine(const ref Strings arguments, const size_t argc, out Param 
         }
         else if (arg == "-m32") // https://dlang.org/dmd.html#switch-m32
         {
-            target.isAArch64 = false;
-            target.isX86     = true;
-            target.isX86_64  = false;
+            error("`-m32` is not supported in Laser-D; target x86-64 with `-m64`");
+            return false;
         }
         else if (arg == "-m64") // https://dlang.org/dmd.html#switch-m64
         {
@@ -1016,9 +1014,8 @@ bool parseCommandLine(const ref Strings arguments, const size_t argc, out Param 
         }
         else if (arg == "-m32mscoff") // https://dlang.org/dmd.html#switch-m32mscoff
         {
-            target.isAArch64 = false;
-            target.isX86     = true;
-            target.isX86_64  = false;
+            error("`-m32mscoff` is not supported in Laser-D; target x86-64 with `-m64`");
+            return false;
         }
         else if (startsWith(p + 1, "mscrtlib="))
         {
@@ -1660,7 +1657,7 @@ bool parseCommandLine(const ref Strings arguments, const size_t argc, out Param 
             params.nothrowOptimizations = true;
         }
         else if (arg == "-unittest")
-            params.useUnitTests = true;
+            eSink.error(Loc.initial, "`-unittest` is not supported in Laser-D; use explicit test programs");
         else if (p[1] == 'I')              // https://dlang.org/dmd.html#switch-I
         {
             params.imppath.push(ImportPathInfo(p + 2 + (p[2] == '=')));
@@ -1805,7 +1802,7 @@ bool parseCommandLine(const ref Strings arguments, const size_t argc, out Param 
         }
         else if (arg == "-main")             // https://dlang.org/dmd.html#switch-main
         {
-            params.addMain = true;
+            eSink.error(Loc.initial, "`-main` is not supported in Laser-D; define an explicit `extern(C) int main` entry point");
         }
         else if (startsWith(p + 1, "man"))   // https://dlang.org/dmd.html#switch-man
         {

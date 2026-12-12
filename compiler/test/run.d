@@ -18,7 +18,7 @@ import std.algorithm, std.conv, std.datetime, std.exception, std.file, std.forma
 import tools.paths;
 
 const scriptDir = __FILE_FULL_PATH__.dirName.buildNormalizedPath;
-immutable testDirs = ["runnable", "runnable_cxx", "dshell", "compilable", "fail_compilation"];
+immutable testDirs = ["runnable", "runnable_cxx", "dshell", "compilable", "fail_compilation", "laser-d"];
 shared bool verbose; // output verbose logging
 shared bool force; // always run all tests (ignores timestamp checking)
 shared string hostDMD; // path to host DMD binary (used for building the tools)
@@ -104,6 +104,7 @@ Examples:
     ./run.d runnable/template2962.d                              # runs a specific tests
     ./run.d runnable/template2962.d fail_compilation/fail282.d   # runs multiple specific tests
     ./run.d fail_compilation                                     # runs all tests in fail_compilation
+    ./run.d laser-d                                              # runs the Laser-D language tests
     ./run.d all                                                  # runs all tests
     ./run.d clean                                                # remove all test results
     ./run.d -u -- unit/deinitialization.d -f Module              # runs the unit tests in the file "unit/deinitialization.d" with a UDA containing "Module"
@@ -131,8 +132,12 @@ Options:
     hostDMD = environment.get("HOST_DMD", "dmd");
     unitTestRunnerCommand = resultsDir.buildPath("unit_test_runner").exeName;
 
+    const laserDOnly = args.length && args.all!(arg =>
+        arg == "laser-d" || arg == "run_laser_d_tests" ||
+        arg.startsWith("laser-d/") || arg.startsWith("laser-d\\"));
+
     // bootstrap all needed environment variables
-    const env = getEnvironment();
+    const env = getEnvironment(laserDOnly);
 
     // Dump environnment
     if (verbose || dumpEnvironment)
@@ -153,7 +158,10 @@ Options:
         return spawnProcess(unitTestRunnerCommand ~ args, env, Config.none, scriptDir).wait();
     }
 
-    ensureToolsExists(env, unitTestRunner, testRunner, testRunnerUnittests, jsonSanitizer, dshellPrebuilt);
+    if (laserDOnly)
+        ensureToolsExists(env, testRunner, testRunnerUnittests, jsonSanitizer);
+    else
+        ensureToolsExists(env, unitTestRunner, testRunner, testRunnerUnittests, jsonSanitizer, dshellPrebuilt);
 
     if (args == ["tools"])
         return 0;
@@ -453,6 +461,10 @@ Target[] predefinedTargets(string[] targets)
                     [hostDMD, "-i", "-I" ~ scriptDir, "-run", testPath(buildPath("dshell", "arm_cross.d"))]);
                 break;
 
+            case "run_laser_d_tests", "laser-d":
+                newTargets.put(findFiles("laser-d").map!createTestTarget);
+                break;
+
             case "all":
                 version (FreeBSD) { /* ??? unittest runner fails for no good reason on GHA. */ }
                 else
@@ -540,7 +552,7 @@ string setDefault(string[string] env, string key, string default_)
 }
 
 // Sets the environment variables required by d_do_test and sh_do_test.sh
-string[string] getEnvironment()
+string[string] getEnvironment(bool laserDOnly)
 {
     string[string] env;
 
@@ -595,6 +607,17 @@ string[string] getEnvironment()
             version(X86_64)
                 env["D_OBJC"] = "1";
     }
+
+    // Laser-D has neither druntime nor Phobos. Keep platform requirements such
+    // as PIC, but do not leak full-D import or library search paths into its
+    // compiler and linker invocations.
+    if (laserDOnly)
+    {
+        env["DFLAGS"] = "";
+        version(Windows)
+            env["LIB"] = environment.get("LIB");
+    }
+
     return env;
 }
 

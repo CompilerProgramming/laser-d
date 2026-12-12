@@ -297,6 +297,57 @@ class Lexer
         {
             scan(&token);
         }
+        if (!Ccompile)
+        {
+            switch (token.value)
+            {
+            case TOK.shared_:
+                error(token.loc, "`shared` is not supported in Laser-D because native multithreading is disabled");
+                break;
+            case TOK.gshared:
+                error(token.loc, "`__gshared` is not supported in Laser-D because D-owned shared global storage is disabled");
+                break;
+            case TOK.synchronized_:
+                error(token.loc, "`synchronized` is not supported in Laser-D because native synchronization is disabled");
+                break;
+            case TOK.pure_:
+                error(token.loc, "`pure` is not supported in Laser-D; functions remain conservatively impure for C interoperability");
+                break;
+            case TOK.try_:
+                error(token.loc, "`try` is not supported in Laser-D; use `scope(exit)` for deterministic cleanup");
+                break;
+            case TOK.catch_:
+                error(token.loc, "`catch` is not supported in Laser-D because D exception handling is disabled");
+                break;
+            case TOK.finally_:
+                error(token.loc, "`finally` is not supported in Laser-D; use `scope(exit)` for deterministic cleanup");
+                break;
+            case TOK.throw_:
+                error(token.loc, "`throw` is not supported in Laser-D because D exception handling is disabled");
+                break;
+            case TOK.asm_:
+                error(token.loc, "inline assembly is not supported in Laser-D");
+                break;
+            case TOK.vector:
+                error(token.loc, "vector types are not supported in Laser-D");
+                break;
+            case TOK.super_:
+                error(token.loc, "`super` is not supported in Laser-D because structs do not support inheritance");
+                break;
+            case TOK.rvalue:
+                error(token.loc, "`__rvalue` is not supported in Laser-D because explicit move and ownership hints are disabled");
+                break;
+            case TOK.inout_:
+                error(token.loc, "`inout` is not supported in Laser-D because qualifier wildcard matching is disabled");
+                break;
+            case TOK.identifier:
+                if (token.ident == Id.__simd || token.ident == Id.__simd_sto || token.ident == Id.__simd_ib)
+                    error(token.loc, "vector intrinsics are not supported in Laser-D");
+                break;
+            default:
+                break;
+            }
+        }
         //printf(token.toChars());
         return token.value;
     }

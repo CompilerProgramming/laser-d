@@ -1061,6 +1061,12 @@ extern extern(C) __gshared string[] rt_options;
  */
 void reconcileCommands(ref Param params, ref Target target, ErrorSink eSink)
 {
+    // Laser-D is permanently a BetterC compiler.  Set this after all
+    // configuration and command-line options have been parsed so that it
+    // cannot be disabled or partially undone by user-supplied settings.
+    params.betterC = true;
+    params.allInst = true;
+
     if (target.os == Target.OS.OSX)
     {
         driverParams.pic = PIC.pic;
@@ -1160,16 +1166,16 @@ void reconcileCommands(ref Param params, ref Target target, ErrorSink eSink)
             params.useNullCheck = CHECKENABLE.off;
     }
 
-    if (params.betterC)
-    {
-        if (params.checkAction != CHECKACTION.halt)
-            params.checkAction = CHECKACTION.C;
+    // Laser-D assertions are a mandatory language check. They always emit and
+    // use the existing BetterC C-runtime failure path, regardless of release,
+    // check, or checkaction command-line options.
+    params.useAssert = CHECKENABLE.on;
+    params.checkAction = CHECKACTION.C;
 
-        params.useModuleInfo = false;
-        params.useTypeInfo = false;
-        params.useExceptions = false;
-        params.useGC = false;
-    }
+    params.useModuleInfo = false;
+    params.useTypeInfo = false;
+    params.useExceptions = false;
+    params.useGC = false;
 }
 
 /***********************************************
