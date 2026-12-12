@@ -19,7 +19,7 @@ I expect most of the changes to occur only in the language front-end.
 # Note on making changes
 
 - Always describe what changes will be done before making any changes.
-- Do not commit
+- Do not commit or push changes
 - Add language and compiler tests under compiler/test/laser-d
 - Add standard-library and native-library integration tests under library/test
 - Document changes in DESIGN.md
