@@ -81,7 +81,12 @@ executes exactly once when control leaves the enclosing lexical scope, whether
 by fall-through, `return`, `break`, `continue`, or `goto`.
 
 Multiple guards in one scope execute in last-in, first-out order. A guard body
-cannot transfer control out of itself.
+cannot transfer control out of itself: `return`, `break`, `continue`, `goto`
+to a label outside the body, `goto case`, and `goto default` that would leave
+the body are errors. Control flow that stays within the body is allowed,
+including loops with `break` and `continue`, `goto` to a label in the body, a
+`switch` with `goto case` and `goto default`, and `return` inside a function
+literal.
 
 ```d
 extern(C) void release(int handle);

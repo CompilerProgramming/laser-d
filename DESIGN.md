@@ -118,7 +118,20 @@ Laser-D supports `scope(exit)` as its single source-language cleanup construct.
 Source `try`, `catch`, `finally`, `throw`, `scope(success)`, and
 `scope(failure)` are rejected. The frontend may still create internal
 try/finally nodes when lowering `scope(exit)`; this is implementation machinery,
-not an additional source feature. Laser-D programs report and propagate errors
+not an additional source feature.
+
+A `scope(exit)` body cannot be left by `return`, `break`, `continue`, or any
+`goto`, as the D specification requires. Upstream DMD (at least 2.112 to
+2.114) enforces this for every form except `goto case` and `goto default`,
+which could still reach an enclosing `switch` and silently jump out of the
+cleanup. Laser-D fixes this defect in the frontend (`statementsem.d`): entering
+a `scope(exit)` body hides the enclosing `switch`, as upstream already does for
+`break` and `continue` targets, and `goto case`/`goto default` there report an
+error. The fix is marked `LASER-D UPSTREAM FIX` in the source. If upstream fixes
+the defect, a merge may conflict there; prefer the upstream fix, remove the
+Laser-D one, and update `scope_exit_transfers_rejected.d`.
+`scope_exit_internal_control_flow_accepted.d` checks that control flow kept
+inside a guard body still works. Laser-D programs report and propagate errors
 explicitly, for example with return values or C APIs, rather than D exceptions.
 
 D exceptions are not merely discouraged in Laser-D; they are unreachable. The D
@@ -1116,7 +1129,6 @@ changes. Changes that Laser-D has not yet decided on are recorded as
 
 - the `@__ctfe` attribute;
 - the `foreach` shadowing error;
-- `return` inside scope guards;
 - token-string line-ending normalization;
 - discarded assignments to struct rvalues;
 - two ImportC additions: single-argument `_Static_assert` and the
