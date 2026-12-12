@@ -18,10 +18,33 @@ This chapter records settled differences. Features which have been encountered
 but not yet accepted or rejected are listed explicitly in
 [`FEATURE_STATUS.md`](../FEATURE_STATUS.md) as **Undecided** review items.
 
+## Base D version
+
+Laser-D is currently based on **DMD 2.114** (the upstream `v2.114` release
+branch; the repository's `VERSION` file records the exact front-end version).
+The compatibility rule above is measured against that version: a valid
+Laser-D program is also a valid D program as accepted by DMD 2.114. A
+construct that a later D release adds, changes, or removes is not part of
+Laser-D until Laser-D moves to that release and the change has been reviewed.
+
+Laser-D tries to keep up with recent D releases but does not promise to follow
+every one. A release whose changes are fundamentally at odds with Laser-D, for
+example by depending on the D runtime or a garbage collector, may delay a move
+to it or keep Laser-D on an older base version. When Laser-D does move to a
+new release, that release's language changes are reviewed and any that
+Laser-D has not yet decided on are recorded as **Undecided** in
+[`FEATURE_STATUS.md`](../FEATURE_STATUS.md).
+
 ## Execution model
 
 Laser-D always uses the equivalent of D's `-betterC` compilation model. This is
 not an optional mode and the command line cannot enable the D runtime.
+
+The language is fixed and cannot be changed from the command line. The D
+switches `-preview`, `-revert`, and `-transition`, and the legacy
+`-dip25`, `-dip1000`, and `-dip1008` switches, are rejected. In particular,
+features that D offers only as previews, such as tuple unpacking, are not
+available.
 
 Laser-D has:
 

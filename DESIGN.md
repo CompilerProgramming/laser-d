@@ -16,6 +16,19 @@ so user input cannot disable or partially override it.
 The `-betterC` option remains accepted for source-build compatibility with D
 tooling, but it is redundant in Laser-D.
 
+The language is also fixed against other command-line changes. `-preview`,
+`-revert`, and `-transition`, together with the legacy preview spellings
+`-dip25`, `-dip1000`, and `-dip1008`, are rejected with an error rather than
+ignored, because each can enable or disable language semantics that the
+Laser-D specification and tests do not describe. This also rejects the
+diagnostic-only `-transition` listings, which Laser-D does not need. Rejecting
+the switches, rather than accepting and ignoring them, keeps a build that
+relies on one from silently compiling with different semantics. The
+corresponding help entries state that the switches are not supported. Editions
+(`-edition`), which can also enable features such as DIP1000, remain a
+separate undecided item. Each rejected switch has an
+`*_option_rejected.d` test in `compiler/test/laser-d`.
+
 BetterC also enables the frontend's `allInst` parameter. Laser-D retains this
 behavior so template instances needed by a root module are emitted into its
 object files instead of relying on another object file or the D runtime to
@@ -1102,14 +1115,17 @@ changes. Changes that Laser-D has not yet decided on are recorded as
 **Undecided** in `FEATURE_STATUS.md`. For DMD 2.114 these are:
 
 - the `@__ctfe` attribute;
-- tuple unpacking behind `-preview=tuples`, together with preview switches in
-  general;
 - the `foreach` shadowing error;
 - `return` inside scope guards;
 - token-string line-ending normalization;
 - discarded assignments to struct rvalues;
 - two ImportC additions: single-argument `_Static_assert` and the
   construct-consideration pragmas.
+
+Preview switches and tuple unpacking, which 2.114 offers behind
+`-preview=tuples`, have since been decided: the switches are **Rejected**
+(see [Mandatory BetterC mode](#mandatory-betterc-mode)), and tuple unpacking
+is therefore **Rejected** as well.
 
 Named arguments, including 2.114's changes to template deduction, were also
 reviewed and are **Supported**. They are resolved entirely by the frontend

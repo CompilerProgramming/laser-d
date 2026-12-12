@@ -824,11 +824,9 @@ dmd -cov -unittest myprog.d
             $(UNIX `cpp`). See also $(SWLINK -cpp)",
         ),
         Option("preview=<name>",
-            "enable an upcoming language change identified by <name>",
-            `Preview an upcoming language change identified by <name>`,
-        ),
-        Option("preview=[h|help|?]",
-            "list all upcoming language changes"
+            "not supported in Laser-D (would enable an upcoming language change)",
+            `Not supported in Laser-D: the language cannot be changed by command-line
+            switches, so this switch is rejected.`,
         ),
         Option("profile",
             "profile runtime performance of generated code",
@@ -875,11 +873,9 @@ dmd -cov -unittest myprog.d
              and retain their C runtime failure action.`
         ),
         Option("revert=<name>",
-            "revert language change identified by <name>",
-            `Revert language change identified by <name>`,
-        ),
-        Option("revert=[h|help|?]",
-            "list all revertable language changes"
+            "not supported in Laser-D (would revert a language change)",
+            `Not supported in Laser-D: the language cannot be changed by command-line
+            switches, so this switch is rejected.`,
         ),
         Option("run <srcfile> <args>",
             "compile, link, and run the program <srcfile>",
@@ -925,11 +921,9 @@ dmd -cov -unittest myprog.d
                "
         ),
         Option("transition=<name>",
-            "help with language change identified by <name>",
-            `Show additional info about language change identified by <name>`,
-        ),
-        Option("transition=[h|help|?]",
-            "list all language changes"
+            "not supported in Laser-D (would show information about a language change)",
+            `Not supported in Laser-D: the language cannot be changed by command-line
+            switches, so this switch is rejected.`,
         ),
         Option("v",
             "verbose",

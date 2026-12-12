@@ -70,7 +70,7 @@ without importing upstream behavior into Laser-D.
 | x86-64 | Supported | x86-64 is the initial supported architecture. | `AGENTS.md`, `spec-markdown/portability.md` | `spec/portability.dd` | Cross-platform CI needed |
 | ARM64 | Undecided | Planned when upstream support is suitable; not yet a current language/platform guarantee. | `AGENTS.md` | None | None |
 | 32-bit targets | Rejected | Laser-D targets x86-64 only. `-m32` and the deprecated `-m32mscoff` alias are rejected before compilation on every host. | `spec-markdown/portability.md` | `spec/portability.dd` | `m32_option_rejected.d`, `m32mscoff_option_rejected.d` |
-| Preview and revert switches | Undecided | Review whether upstream `-preview` and `-revert` switches may change Laser-D language behavior, or must be rejected or fixed. The compiler currently accepts them, including DMD 2.114's `-preview=tuples` and `-preview=fastdfa`. | None | None | None |
+| Preview, revert, and transition switches | Rejected | `-preview`, `-revert`, and `-transition`, and the legacy preview spellings `-dip25`, `-dip1000`, and `-dip1008`, are rejected with an error, including help forms such as `-preview=h`. The language cannot be changed by command-line switches. Editions are tracked separately. | `DESIGN.md`, `spec-markdown/d-compatibility.md` | None | `preview_option_rejected.d`, `revert_option_rejected.d`, `transition_option_rejected.d`, `dip25_option_rejected.d`, `dip1000_option_rejected.d`, `dip1008_option_rejected.d` |
 | Foreach variable shadowing | Undecided | DMD 2.114 turns the long-standing deprecation for a `foreach` body variable shadowing an outer local into an error, and the compiler currently reports it. Review whether Laser-D adopts this rule. | None | `spec/statement.dd` | None |
 | Control transfer out of `scope(exit)` | Undecided | DMD 2.114 makes `return` inside a scope guard an error. Review it together with other transfers out of a `scope(exit)` body; no Laser-D test covers them. | None | `spec/statement.dd` | None |
 
@@ -188,7 +188,7 @@ Each chapter should be split into individual features as it is investigated.
 | Local `ref` variables | Undecided | Decide whether a local declaration may create a reference alias to an existing lvalue. This is distinct from supported `ref` parameters and rejected reference results. | None |
 | Compile-time alias assignment and reassignment | Undecided | Review `AliasAssign` and reassignment of an alias within a template separately from supported ordinary aliases, alias parameters, and alias templates. | None |
 | External variable declarations in Laser-D source | Undecided | Review declarations such as `extern extern(C) int value`, including linkage, storage, initialization, and cross-platform ABI behavior. ImportC globals are already supported separately. | None |
-| Tuple unpacking | Undecided | DMD 2.114 adds unpacking declarations, `foreach` unpacking, and unpacking function-literal parameters behind `-preview=tuples`; without the switch the syntax is a parse error. Review together with the preview-switch entry. | None |
+| Tuple unpacking | Rejected | Unpacking declarations, `foreach` unpacking, and unpacking function-literal parameters exist in D only behind `-preview=tuples`, which Laser-D rejects, so the syntax does not parse. | `tuple_unpacking_rejected.d`, `preview_option_rejected.d` |
 
 ## Struct, union, and enum decisions
 

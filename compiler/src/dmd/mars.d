@@ -1236,101 +1236,24 @@ bool parseCommandLine(const ref Strings arguments, const size_t argc, out Param 
         }
         else if (startsWith(p + 1, "transition")) // https://dlang.org/dmd.html#switch-transition
         {
-            enum len = "-transition=".length;
-            // Parse:
-            //      -transition=number
-            mixin(checkOptionsMixin("transition",
-                "`-transition=<name>` requires a name"));
-            if (!parseCLIOption!("transition", Usage.transitions)(params, arg))
-            {
-                // Legacy -transition flags
-                // Before DMD 2.085, DMD `-transition` was used for all language flags
-                // These are kept for backwards compatibility, but no longer documented
-                if (isdigit(cast(char)p[len]))
-                {
-                    uint num;
-                    if (!num.parseDigits(p.toDString()[len .. $]))
-                        goto Lerror;
-
-                    // Bugzilla issue number
-                    switch (num)
-                    {
-                        case 3449:
-                            params.v.field = true;
-                            break;
-                        case 14_246:
-                            params.dtorFields = FeatureState.enabled;
-                            break;
-                        case 14_488:
-                            break;
-                        case 16_997:
-                            eSink.deprecation(Loc.initial, "`-transition=16997` is now the default behavior");
-                            break;
-                        default:
-                            error("transition `%s` is invalid", p);
-                            params.help.transition = true;
-                            return false;
-                    }
-                }
-                else if (Identifier.isValidIdentifier(p + len))
-                {
-                    const ident = p + len;
-                    switch (ident.toDString())
-                    {
-                        case "dtorfields":
-                            params.dtorFields = FeatureState.enabled;
-                            break;
-                        case "intpromote":
-                            eSink.deprecation(Loc.initial, "`-transition=intpromote` is now the default behavior");
-                            break;
-                        default:
-                            error("transition `%s` is invalid", p);
-                            params.help.transition = true;
-                            return false;
-                    }
-                }
-                errorInvalidSwitch(p);
-                params.help.transition = true;
-                return false;
-            }
+            // Laser-D fixes the language: switches that enable upcoming
+            // changes or revert settled ones are not available.
+            error("`-%s` is not supported in Laser-D; language features cannot be changed by command-line switches", "transition".ptr);
+            return false;
         }
         else if (startsWith(p + 1, "preview") ) // https://dlang.org/dmd.html#switch-preview
         {
-            enum len = "-preview=".length;
-            // Parse:
-            //      -preview=name
-            mixin(checkOptionsMixin("preview",
-                "`-preview=<name>` requires a name"));
-
-            if (!parseCLIOption!("preview", Usage.previews)(params, arg))
-            {
-                error("preview `%s` is invalid", p);
-                params.help.preview = true;
-                return false;
-            }
-
-            if (params.useDIP1021)
-                params.useDIP1000 = FeatureState.enabled;    // dip1021 implies dip1000
-
-            // copy previously standalone flags from -transition
-            // -preview=dip1000 implies -preview=dip25 too
-            if (params.useDIP1000 == FeatureState.enabled)
-                params.useDIP25 = FeatureState.enabled;
+            // Laser-D fixes the language: switches that enable upcoming
+            // changes or revert settled ones are not available.
+            error("`-%s` is not supported in Laser-D; language features cannot be changed by command-line switches", "preview".ptr);
+            return false;
         }
         else if (startsWith(p + 1, "revert") ) // https://dlang.org/dmd.html#switch-revert
         {
-            enum len = "-revert=".length;
-            // Parse:
-            //      -revert=name
-            mixin(checkOptionsMixin("revert",
-                "`-revert=<name>` requires a name"));
-
-            if (!parseCLIOption!("revert", Usage.reverts)(params, arg))
-            {
-                error("revert `%s` is invalid", p);
-                params.help.revert = true;
-                return false;
-            }
+            // Laser-D fixes the language: switches that enable upcoming
+            // changes or revert settled ones are not available.
+            error("`-%s` is not supported in Laser-D; language features cannot be changed by command-line switches", "revert".ptr);
+            return false;
         }
         else if (arg == "-w")   // https://dlang.org/dmd.html#switch-w
             global.errorSink.useWarnings = DiagnosticReporting.error;
@@ -1585,20 +1508,11 @@ bool parseCommandLine(const ref Strings arguments, const size_t argc, out Param 
                 includeModulePatterns.push(p + 3);
             }
         }
-        else if (arg == "-dip25")       // https://dlang.org/dmd.html#switch-dip25
+        else if (arg == "-dip25" || arg == "-dip1000" || arg == "-dip1008")
         {
-            // @@@ DEPRECATION 2.112 @@@
-            eSink.deprecation(Loc.initial, "`-dip25` no longer has any effect");
-            params.useDIP25 =  FeatureState.enabled;
-        }
-        else if (arg == "-dip1000")
-        {
-            params.useDIP25 = FeatureState.enabled;
-            params.useDIP1000 = FeatureState.enabled;
-        }
-        else if (arg == "-dip1008")
-        {
-            params.ehnogc = true;
+            // Legacy spellings of language previews; see `-preview`.
+            error("`%s` is not supported in Laser-D; language features cannot be changed by command-line switches", p);
+            return false;
         }
         else if (arg == "-lib")         // https://dlang.org/dmd.html#switch-lib
             driverParams.lib = params.fullyQualifiedObjectFiles = true;
